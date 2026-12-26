@@ -318,6 +318,7 @@ function matchOver() {
 
 /* ---------- effects tick (every phone) ---------- */
 function tickFx(dt) {
+  if (parts.length > 400) parts.splice(0, parts.length - 400); if (rings.length > 30) rings.splice(0, rings.length - 30);
   shake = Math.max(0, shake - dt * 50); msgT -= dt;
   for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.l -= dt; if (q.l <= 0) { parts.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .9; q.vy = q.vy * .9 + 400 * dt; }
   for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.l -= dt; q.r += 420 * dt; if (q.l <= 0) rings.splice(i, 1); }
@@ -362,6 +363,7 @@ let peerLib = null;
 const loadPeer = () => peerLib || (peerLib = new Promise((res, rej) => {
   const s = document.createElement('script');
   s.src = 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';
+  s.integrity = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR'; s.crossOrigin = 'anonymous';
   s.onload = () => window.Peer ? res(window.Peer) : rej(new Error('no Peer'));
   s.onerror = () => { peerLib = null; rej(new Error('load failed')); };
   document.head.appendChild(s);
@@ -485,8 +487,8 @@ const tgt = [null, null];
 function applyHost(g) {
   if (!g || typeof g !== 'object') return;
   if (g.n !== hostNonce) { hostNonce = g.n; lastEv = Math.max(0, ...(Array.isArray(g.e) ? g.e.map(e => num(e && e.i)) : [0])); }
-  if (Array.isArray(g.e)) for (const ev of g.e) if (ev && num(ev.i) > lastEv) { lastEv = num(ev.i); fx(ev); }
-  if (g.s === 'play' && state !== 'play') { hideAll(); awake(); state = 'play'; showPads(true); resetFighters(); }
+  if (Array.isArray(g.e)) for (const ev of g.e.slice(-12)) if (ev && num(ev.i) > lastEv) { lastEv = num(ev.i); fx(ev); }
+  if (g.s === 'play' && state !== 'play') { if (partner) pinned = partner.peer || null; hideAll(); awake(); state = 'play'; showPads(true); resetFighters(); }
   if (state !== 'play' && state !== 'over') return;
   phase = ['intro', 'fight', 'ko', 'over'].includes(g.ph) ? g.ph : phase;
   round = num(g.rd, 1); timer = num(g.tm, ROUND);

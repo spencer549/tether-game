@@ -335,6 +335,7 @@ function sim(dt) {
 
 /* ---------- effects tick (every phone) ---------- */
 function tickFx(dt) {
+  if (parts.length > 400) parts.splice(0, parts.length - 400);
   shake = Math.max(0, shake - dt * 40);
   for (let i = parts.length - 1; i >= 0; i--) {
     const q = parts[i]; q.l -= dt; if (q.l <= 0) { parts.splice(i, 1); continue; }
@@ -368,6 +369,7 @@ let peerLib = null;
 const loadPeer = () => peerLib || (peerLib = new Promise((res, rej) => {
   const s = document.createElement('script');
   s.src = 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';
+  s.integrity = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR'; s.crossOrigin = 'anonymous';
   s.onload = () => window.Peer ? res(window.Peer) : rej(new Error('no Peer'));
   s.onerror = () => { peerLib = null; rej(new Error('load failed')); };
   document.head.appendChild(s);
@@ -497,7 +499,7 @@ function applyHost(g) {
   hostG = g || null;
   if (!g || typeof g !== 'object') return;
   if (g.n !== hostNonce) { hostNonce = g.n; lastEv = Math.max(0, ...(Array.isArray(g.e) ? g.e.map(e => num(e && e.i)) : [0])); }
-  if (Array.isArray(g.e)) for (const ev of g.e) if (ev && num(ev.i) > lastEv) { lastEv = num(ev.i); fx(ev); }
+  if (Array.isArray(g.e)) for (const ev of g.e.slice(-12)) if (ev && num(ev.i) > lastEv) { lastEv = num(ev.i); fx(ev); }
   const s = g.s;
   if (s === 'play' && state !== 'play') {
     hideAll(); own.clear(); reset(); state = 'play'; awake();
