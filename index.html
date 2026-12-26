@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tether</title>
+<meta name="claude:search" content="Tether is a two-player co-op arcade game you play on one shared phone or on two phones at once. Each player steers a glowing firefly, and the two are joined by a thread of light that slices through shadow moths. Players share hearts, chain combos, and collect matching heart halves together to heal, on a starry night-garden backdrop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#14122b;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:Fredoka,system-ui,sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 22px);background:rgba(14,12,34,.74);text-align:center;overflow-y:auto}
+.ov[hidden],[hidden]{display:none!important}
+.half{max-width:420px}
+.flip{transform:rotate(180deg)}
+.mid{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:420px}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+h1{font-size:48px;line-height:1.05;margin:0;font-weight:700;letter-spacing:.5px}
+h2{font-size:24px;line-height:1.1;margin:0 0 6px;font-weight:700}
+p{margin:4px 0;font-size:16px;line-height:1.4;color:#e8e4ff}
+.a{color:#ff8a65}.b{color:#5ef2c2}
+.small{font-size:13px;color:#b9b2e6}
+button{font:700 20px Fredoka,system-ui,sans-serif;padding:14px 34px;border-radius:999px;border:0;background:#ffd166;color:#1d1640;min-height:52px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+button.coral{background:#ff8a65}button.mint{background:#5ef2c2}
+button.ghost{background:transparent;color:#e8e4ff;border:2px solid rgba(255,255,255,.3);font-size:16px;padding:10px 24px;min-height:44px}
+button.pick{outline:3px solid #fff;outline-offset:3px}
+.score{font-size:40px;font-weight:700;line-height:1}
+.code{font-size:56px;letter-spacing:6px;color:#ffd166}
+input{font:700 24px Fredoka,system-ui,sans-serif;width:150px;text-align:center;text-transform:uppercase;letter-spacing:4px;padding:10px 12px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;min-height:52px;touch-action:manipulation}
+input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="ov" id="menu">
+  <div class="half flip">
+    <h2 class="a">Coral</h2>
+    <p>Sharing one phone? You sit at this end. Drag anywhere on <b>your half</b> to fly.</p>
+  </div>
+  <div class="mid">
+    <h1><span class="a">Te</span>th<span class="b">er</span></h1>
+    <p>Slice the shadow moths with the thread between you. Don't let them touch you. Each grab your half of a heart to heal.</p>
+    <div class="row">
+      <button id="go">One phone</button>
+      <button id="two" class="mint">Two phones</button>
+    </div>
+    <p class="small" id="bestm"></p>
+  </div>
+  <div class="half">
+    <h2 class="b">Mint</h2>
+    <p>Sharing one phone? You sit at this end. Drag anywhere on <b>your half</b> to fly.</p>
+  </div>
+</div>
+
+<div class="ov" id="lobby" hidden>
+  <div></div>
+  <div class="mid">
+    <h2>Two phones</h2>
+    <p>Both of you open this page on your own phone, then each pick a firefly. Coral's phone runs the game.</p>
+    <div class="row" id="roles">
+      <button id="asHost" class="coral">I'm Coral</button>
+      <button id="asGuest" class="mint">I'm Mint</button>
+    </div>
+    <div id="codeBox" hidden><p>Your game code</p><div class="score code" id="code">…</div></div>
+    <div id="joinBox" class="row" hidden><input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Game code"><button id="joinBtn">Join</button></div>
+    <p id="lstat">Connecting…</p>
+    <button id="lstart" hidden disabled>Start</button>
+    <claude-share></claude-share>
+    <button id="lback" class="ghost">Back</button>
+  </div>
+  <div></div>
+</div>
+
+<div class="ov" id="over" hidden>
+  <div class="half flip" id="overTop"><p>Together you scored</p><div class="score" id="s1">0</div></div>
+  <div class="mid">
+    <h2>The night got you</h2>
+    <div class="score" id="s3" hidden>0</div>
+    <p class="small" id="bst"></p>
+    <button id="again">Play again</button>
+    <p id="waitAgain" hidden>Waiting for Coral to start the next round…</p>
+    <button id="menuBtn" class="ghost">Menu</button>
+  </div>
+  <div class="half" id="overBot"><p>Together you scored</p><div class="score" id="s2">0</div></div>
+</div>
+
+<div class="ov" id="pause" hidden>
+  <div></div>
+  <div class="mid"><h2>Paused</h2><button id="resume">Resume</button></div>
+  <div></div>
+</div>
+
+<script>
+{
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const COL = ['#ff8a65', '#5ef2c2'];
+const R = 14, SENS = 1.5, NW = 400, NH = 720;
+
+/* mode: 'local' = one shared phone, 'host' = Coral on two phones (runs the game), 'guest' = Mint on two phones */
+let mode = 'local';
+let W, H, WW, WH, S = 1, OX = 0, OY = 0;
+function layout() {
+  if (mode === 'local') { WW = W; WH = H; S = 1; OX = 0; OY = 0; }
+  else { WW = NW; WH = NH; S = Math.min(W / WW, H / WH); OX = (W - WW * S) / 2; OY = (H - WH * S) / 2; }
+}
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  layout();
+}
+addEventListener('resize', resize); resize();
+
+const stars = Array.from({length: 110}, () => ({x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + .3, p: Math.random() * 6}));
+let best = 0; try { best = +localStorage.getItem('tether-best') || 0 } catch (e) {}
+const showBest = () => { $('bestm').textContent = best ? 'Best together: ' + best : ''; };
+showBest();
+
+const P = [{x: 0, y: 0}, {x: 0, y: 0}];
+let foes = [], parts = [], seeds = [], texts = [];
+let state = 'menu', score = 0, hearts = 3, t = 0, spawnT, seedT, inv = 0, shake = 0, combo = 1, comboT = 0, clock = 0, fid = 0;
+
+function reset() {
+  P[0].x = WW / 2; P[0].y = WH * .32; P[1].x = WW / 2; P[1].y = WH * .68;
+  foes = []; parts = []; seeds = []; texts = [];
+  score = 0; hearts = 3; t = 0; spawnT = 1.2; seedT = 16; inv = 0; shake = 0; combo = 1; comboT = 0;
+}
+
+/* sound */
+let ac;
+function audioOn() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  try { ac && ac.resume(); } catch (e) {}
+}
+function beep(f, d = .09, type = 'sine', v = .12, slide = 0) {
+  if (!ac) return;
+  try {
+    const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, n);
+    if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, n + d);
+    g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.001, n + d);
+    o.connect(g).connect(ac.destination); o.start(n); o.stop(n + d);
+  } catch (e) {}
+}
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms) } catch (e) {} };
+
+/* helpers */
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const num = (v, d = 0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
+const tetherLen = () => Math.max(170, Math.min(WW, WH) * .8);
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  let u = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; u = clamp(u, 0, 1);
+  return Math.hypot(px - (ax + u * dx), py - (ay + u * dy));
+}
+function burst(x, y, c, n = 14, sp = 160) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, s = rnd(.3, 1) * sp;
+    parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: rnd(.4, .8), m: .8, c});
+  }
+}
+function pop(x, y, s, c) { texts.push({x, y, s, c, l: 1}); }
+
+/* every visible or audible effect goes through fx, so the host can replay it on the guest's phone */
+let evId = 0, evQ = [];
+const MOTH = '#c9b8ff';
+function fx(ev) {
+  const x = num(ev.x), y = num(ev.y), p = ev.p ? 1 : 0;
+  switch (ev.k) {
+    case 'kill': {
+      const cb = clamp(num(ev.cb, 1), 1, 8), pts = num(ev.pts);
+      burst(x, y, MOTH, 16); burst(x, y, '#ffd166', 6, 90);
+      pop(x, y, cb > 1 ? '+' + pts + '  x' + cb : '+' + pts, '#ffd166');
+      beep(500 + cb * 70, .08, 'triangle', .1, 1.4); break;
+    }
+    case 'chip': burst(x, y, MOTH, 6, 90); beep(260, .06, 'square', .05); break;
+    case 'poof': burst(x, y, '#6b5bb5', 12); break;
+    case 'hit': burst(x, y, COL[p], 22, 220); shake = 14; buzz(140); beep(140, .25, 'sawtooth', .12, .5); break;
+    case 'seeds': beep(880, .15, 'triangle', .08, 1.2); break;
+    case 'seed': burst(x, y, COL[p], 10, 120); beep(p ? 784 : 659, .12, 'sine', .12); break;
+    case 'heal': pop(WW / 2, WH / 2, ev.big ? '+100' : '+1 heart', ev.big ? '#ffd166' : '#ff5d8f'); burst(WW / 2, WH / 2, '#ff5d8f', 26, 240); buzz(40); beep(988, .25, 'triangle', .12, 1.3); break;
+    case 'start': beep(440, .12, 'triangle', .12, 1.5); break;
+    case 'over': beep(300, .5, 'sawtooth', .1, .3); break;
+  }
+  if (mode === 'host') { evQ.push({...ev, i: ++evId}); if (evQ.length > 12) evQ.shift(); }
+}
+
+/* input: in one-phone mode a finger belongs to whoever's half it started on; on two phones every finger steers your own firefly */
+const me = () => mode === 'guest' ? 1 : 0;
+const own = new Map();
+cv.addEventListener('pointerdown', e => {
+  own.set(e.pointerId, {p: mode === 'local' ? (e.clientY < H / 2 ? 0 : 1) : me(), x: e.clientX, y: e.clientY});
+  try { cv.setPointerCapture(e.pointerId) } catch (err) {}
+});
+cv.addEventListener('pointermove', e => {
+  const o = own.get(e.pointerId); if (!o) return;
+  if (state === 'play') { const p = P[o.p]; p.x += (e.clientX - o.x) * SENS / S; p.y += (e.clientY - o.y) * SENS / S; }
+  o.x = e.clientX; o.y = e.clientY;
+});
+const drop = e => own.delete(e.pointerId);
+cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; });
+
+const hideAll = () => { for (const id of ['menu', 'lobby', 'over', 'pause']) $(id).hidden = true; };
+
+const awake = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} };
+function start() {
+  awake(); audioOn(); own.clear(); layout(); reset(); state = 'play'; hideAll(); fx({k: 'start'});
+}
+$('go').addEventListener('click', () => { mode = 'local'; start(); });
+$('again').addEventListener('click', start);
+$('menuBtn').addEventListener('click', toMenu);
+$('resume').addEventListener('click', () => { state = 'play'; $('pause').hidden = true; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'play' && mode === 'local') { state = 'pause'; $('pause').hidden = false; }
+});
+
+function saveBest() {
+  if (score > best) { best = score; try { localStorage.setItem('tether-best', best) } catch (e) {} }
+  showBest();
+}
+function showOver() {
+  const net = mode !== 'local';
+  $('s1').textContent = $('s2').textContent = $('s3').textContent = score;
+  $('overTop').hidden = $('overBot').hidden = net; $('s3').hidden = !net;
+  $('again').hidden = mode === 'guest'; $('waitAgain').hidden = mode !== 'guest';
+  $('bst').textContent = 'Best together: ' + best;
+  setTimeout(() => { if (state === 'over') $('over').hidden = false; }, 700);
+}
+function gameOver() { state = 'over'; fx({k: 'over'}); saveBest(); showOver(); }
+
+function toMenu() {
+  if (room && mode !== 'local') room.presence({r: null, g: null, x: null, y: null}).catch(() => {});
+  if (viaPeer) endPeer();
+  mode = 'local'; state = 'menu'; layout(); reset(); hideAll(); $('menu').hidden = false;
+}
+
+/* ---------- simulation (runs on the one phone, or on Coral's phone) ---------- */
+function spawn() {
+  const side = Math.floor(Math.random() * 4), m = 30;
+  const x = side === 0 ? -m : side === 1 ? WW + m : rnd(0, WW);
+  const y = side === 2 ? -m : side === 3 ? WH + m : rnd(0, WH);
+  let sp = Math.min(55 + t * 1.5, 170) * rnd(.85, 1.15), r = 13, hp = 1, kind = 0;
+  const q = Math.random();
+  if (t > 35 && q < .18) { r = 22; hp = 2; sp *= .65; kind = 1; }
+  else if (t > 20 && q < .38) { r = 9; sp *= 1.45; kind = 2; }
+  foes.push({id: ++fid, x, y, vx: 0, vy: 0, r, hp, sp, kind, cd: 0, w: Math.random() * 6});
+}
+function spawnSeeds() {
+  const pad = 50;
+  seeds = [0, 1].map(p => ({p, x: rnd(pad, WW - pad), y: p ? rnd(WH * .55, WH - pad - 40) : rnd(pad + 40, WH * .45), got: false}));
+  seeds.life = 11;
+  fx({k: 'seeds'});
+}
+
+function sim(dt) {
+  t += dt;
+  const ks = 380 * dt;
+  if (mode === 'local') {
+    P[0].x += ((keys.d || 0) - (keys.a || 0)) * ks; P[0].y += ((keys.s || 0) - (keys.w || 0)) * ks;
+    P[1].x += ((keys.arrowright || 0) - (keys.arrowleft || 0)) * ks; P[1].y += ((keys.arrowdown || 0) - (keys.arrowup || 0)) * ks;
+  } else {
+    P[0].x += ((keys.d || keys.arrowright || 0) - (keys.a || keys.arrowleft || 0)) * ks;
+    P[0].y += ((keys.s || keys.arrowdown || 0) - (keys.w || keys.arrowup || 0)) * ks;
+    if (guestIn) { P[1].x = guestIn.x; P[1].y = guestIn.y; }
+  }
+
+  /* thread has a max length: pulling too far drags your partner */
+  const L = tetherLen();
+  let dx = P[1].x - P[0].x, dy = P[1].y - P[0].y, d = Math.hypot(dx, dy);
+  if (d > L) { const k = (d - L) / d / 2; P[0].x += dx * k; P[0].y += dy * k; P[1].x -= dx * k; P[1].y -= dy * k; }
+  for (const p of P) { p.x = clamp(p.x, R, WW - R); p.y = clamp(p.y, R, WH - R); }
+  const len = Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y);
+
+  spawnT -= dt;
+  if (spawnT <= 0) { spawn(); if (t > 45 && Math.random() < .3) spawn(); spawnT = Math.max(.33, 1.25 - t * .012); }
+  seedT -= dt;
+  if (seedT <= 0 && !seeds.length) { spawnSeeds(); seedT = rnd(18, 26); }
+
+  inv = Math.max(0, inv - dt);
+  comboT -= dt; if (comboT <= 0) combo = 1;
+
+  for (let i = foes.length - 1; i >= 0; i--) {
+    const f = foes[i];
+    const tg = Math.hypot(P[0].x - f.x, P[0].y - f.y) < Math.hypot(P[1].x - f.x, P[1].y - f.y) ? P[0] : P[1];
+    const a = Math.atan2(tg.y - f.y, tg.x - f.x) + Math.sin(clock * 3 + f.w) * .5;
+    const turn = Math.min(1, dt * 2.2);
+    f.vx += (Math.cos(a) * f.sp - f.vx) * turn; f.vy += (Math.sin(a) * f.sp - f.vy) * turn;
+    f.x += f.vx * dt; f.y += f.vy * dt; f.cd -= dt; f.w += dt * 14;
+
+    if (f.cd <= 0 && len > 30 && segDist(f.x, f.y, P[0].x, P[0].y, P[1].x, P[1].y) < f.r + 3) {
+      f.hp--; f.cd = .3;
+      if (f.hp <= 0) {
+        combo = comboT > 0 ? Math.min(combo + 1, 8) : 1; comboT = 1.4;
+        const pts = 10 * combo; score += pts;
+        fx({k: 'kill', x: Math.round(f.x), y: Math.round(f.y), pts, cb: combo});
+        foes.splice(i, 1); continue;
+      } else fx({k: 'chip', x: Math.round(f.x), y: Math.round(f.y)});
+    }
+    let hit = 0;
+    for (let j = 0; j < 2; j++) if (Math.hypot(P[j].x - f.x, P[j].y - f.y) < R + f.r - 2) hit = j + 1;
+    if (hit) {
+      foes.splice(i, 1); fx({k: 'poof', x: Math.round(f.x), y: Math.round(f.y)});
+      if (inv <= 0) {
+        hearts--; inv = 1.4; combo = 1; comboT = 0;
+        fx({k: 'hit', x: Math.round(P[hit - 1].x), y: Math.round(P[hit - 1].y), p: hit - 1});
+        if (hearts <= 0) { gameOver(); return; }
+      }
+    }
+  }
+
+  if (seeds.length) {
+    seeds.life -= dt;
+    for (const s of seeds) if (!s.got && Math.hypot(P[s.p].x - s.x, P[s.p].y - s.y) < R + 16) {
+      s.got = true; fx({k: 'seed', x: Math.round(s.x), y: Math.round(s.y), p: s.p});
+    }
+    if (seeds.every(s => s.got)) {
+      if (hearts < 5) { hearts++; fx({k: 'heal'}); } else { score += 100; fx({k: 'heal', big: 1}); }
+      seeds = [];
+    } else if (seeds.life <= 0) seeds = [];
+  }
+}
+
+/* ---------- effects tick (every phone) ---------- */
+function tickFx(dt) {
+  shake = Math.max(0, shake - dt * 40);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const q = parts[i]; q.l -= dt; if (q.l <= 0) { parts.splice(i, 1); continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .94; q.vy *= .94;
+  }
+  for (let i = texts.length - 1; i >= 0; i--) { const q = texts[i]; q.l -= dt; q.y -= 30 * dt; if (q.l <= 0) texts.splice(i, 1); }
+}
+
+/* ---------- two phones ---------- */
+let room = null, partner = null, guestIn = null, hostG = null, lastEv = -1, hostNonce = null, lastSend = 0;
+let roomPending = true, viaPeer = false, peer = null, conn = null, code = '', peerErr = '';
+const nonce = Math.random().toString(36).slice(2, 10);
+const inClaude = !!(window.claude && window.claude.use);
+
+/* Off claude.ai, the phones link directly (PeerJS over WebRTC): no sign-in, Coral shares a 4-letter code.
+   peerRoom() mimics the little bit of the claude.ai room API this game uses. */
+function peerRoom() {
+  let mine = {}, other = null, at = 0; const hs = [];
+  const fire = () => hs.forEach(h => { try { h() } catch (e) {} });
+  const send = () => { if (conn && conn.open) try { conn.send(mine) } catch (e) {} };
+  return {
+    presence: async patch => { for (const k in patch) { if (patch[k] === null) delete mine[k]; else mine[k] = patch[k]; } send(); },
+    peers: () => other ? [{sameTab: false, kind: 'viewer', presence: other, updatedAt: at}] : [],
+    onPeers: h => { hs.push(h); return () => {}; },
+    recv: d => { if (d && typeof d === 'object') { other = d; at = Date.now(); fire(); } },
+    drop: () => { other = null; fire(); },
+    resend: send,
+  };
+}
+let peerLib = null;
+const loadPeer = () => peerLib || (peerLib = new Promise((res, rej) => {
+  const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';
+  s.onload = () => window.Peer ? res(window.Peer) : rej(new Error('no Peer'));
+  s.onerror = () => { peerLib = null; rej(new Error('load failed')); };
+  document.head.appendChild(s);
+}));
+function wire(c) {
+  if (conn && conn !== c) try { conn.close() } catch (e) {}
+  conn = c;
+  c.on('open', () => { room.resend(); lobbyText(); });
+  c.on('data', d => { if (conn === c) room.recv(d); });
+  c.on('close', () => { if (conn === c) { conn = null; room.drop(); } });
+  c.on('error', () => {});
+}
+function endPeer() {
+  if (peer) try { peer.destroy() } catch (e) {}
+  peer = null; conn = null; code = '';
+  if (viaPeer && room) room.drop();
+}
+const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newCode = () => Array.from({length: 4}, () => CH[Math.floor(Math.random() * CH.length)]).join('');
+const libFail = () => { peerErr = 'Could not reach the game server. Check your internet and try again.'; lobbyText(); };
+async function hostPeer() {
+  peerErr = ''; const Peer = await loadPeer();
+  endPeer();
+  code = newCode();
+  const p = peer = new Peer('tether-game-' + code);
+  p.on('open', () => lobbyText());
+  p.on('connection', c => wire(c));
+  p.on('error', e => { if (peer !== p) return; if (e.type === 'unavailable-id') hostPeer().catch(libFail); else { peerErr = 'Connection trouble (' + e.type + '). Tap I\'m Coral to try again.'; lobbyText(); } });
+  p.on('disconnected', () => { try { if (peer === p) p.reconnect() } catch (e) {} });
+  lobbyText();
+}
+async function joinPeer(c) {
+  peerErr = ''; const Peer = await loadPeer();
+  endPeer();
+  const p = peer = new Peer();
+  p.on('open', () => { if (peer === p) wire(p.connect('tether-game-' + c, {serialization: 'json', reliable: true})); });
+  p.on('error', e => { if (peer !== p) return; peerErr = e.type === 'peer-unavailable' ? 'No game with that code. Check it with Coral.' : 'Connection trouble (' + e.type + '). Try again.'; lobbyText(); });
+  peerErr = ''; $('lstat').textContent = 'Joining…';
+}
+
+const roomReady = (async () => {
+  if (inClaude) {
+    try { room = await window.claude.use('room'); } catch (e) { room = null; }
+    if (room) room.onPeers(scan, () => { room = null; lobbyText(); });
+  } else { viaPeer = true; room = peerRoom(); room.onPeers(scan); }
+  return room;
+})();
+
+function scan() {
+  if (!room || mode === 'local') { partner = null; return; }
+  const want = mode === 'host' ? 'g' : 'h';
+  const list = room.peers().filter(p => !p.sameTab && p.kind === 'viewer' && p.presence && p.presence.r === want);
+  list.sort((a, b) => b.updatedAt - a.updatedAt);
+  partner = list[0] || null;
+  if (mode === 'host') {
+    const pr = partner && partner.presence;
+    guestIn = pr && Number.isFinite(+pr.x) && Number.isFinite(+pr.y) ? {x: clamp(+pr.x, R, WW - R), y: clamp(+pr.y, R, WH - R)} : null;
+  } else applyHost(partner && partner.presence && partner.presence.g);
+  lobbyText();
+}
+
+function lobbyText() {
+  if ($('lobby').hidden) return;
+  const st = $('lstat');
+  if (room === null && !roomPending) { st.textContent = 'Two-phone play could not connect here. One-phone mode still works.'; return; }
+  if (!room) { st.textContent = 'Connecting…'; return; }
+  $('asHost').classList.toggle('pick', mode === 'host'); $('asGuest').classList.toggle('pick', mode === 'guest');
+  $('lstart').hidden = mode !== 'host';
+  $('lstart').disabled = !partner;
+  $('codeBox').hidden = !(viaPeer && mode === 'host');
+  $('code').textContent = code || '…';
+  $('joinBox').hidden = !(viaPeer && mode === 'guest' && !partner);
+  if (peerErr) { st.textContent = peerErr; return; }
+  if (mode === 'host') st.textContent = partner ? 'Mint is here. Tap Start when you are both ready.' : viaPeer ? 'Tell Mint this code. Waiting for them to join…' : 'Waiting for your partner to open this page and tap I\'m Mint…';
+  else if (mode === 'guest') st.textContent = partner ? 'Connected. Waiting for Coral to tap Start…' : viaPeer ? 'Type the code on Coral\'s screen, then tap Join.' : 'Waiting for your partner to open this page and tap I\'m Coral…';
+  else st.textContent = 'Pick your firefly. You need one Coral and one Mint.';
+}
+roomReady.then(() => { roomPending = false; lobbyText(); });
+
+$('two').addEventListener('click', () => { audioOn(); hideAll(); $('lobby').hidden = false; lobbyText(); });
+function pickRole(m) {
+  audioOn();
+  if (!room) { lobbyText(); return; }
+  mode = m; layout(); reset(); state = 'lobby'; lastEv = -1; hostNonce = null; peerErr = '';
+  if (viaPeer) { if (m === 'host') hostPeer().catch(libFail); else endPeer(); }
+  if (m === 'host') room.presence({r: 'h', x: null, y: null, g: {n: nonce, s: 'lobby'}}).catch(() => {});
+  else room.presence({r: 'g', g: null, x: Math.round(P[1].x), y: Math.round(P[1].y)}).catch(() => {});
+  scan();
+}
+$('asHost').addEventListener('click', () => pickRole('host'));
+$('asGuest').addEventListener('click', () => pickRole('guest'));
+$('joinBtn').addEventListener('click', () => {
+  const c = $('codeIn').value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (c.length !== 4) { peerErr = 'Codes are 4 letters.'; lobbyText(); return; }
+  joinPeer(c).catch(libFail);
+});
+$('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+$('lstart').addEventListener('click', () => { if (mode === 'host' && partner) start(); });
+$('lback').addEventListener('click', toMenu);
+
+function sendHost(now) {
+  if (!room || mode !== 'host' || now - lastSend < 33) return;
+  lastSend = now;
+  const f = [];
+  for (const o of foes.slice(0, 60)) f.push(o.id, Math.round(o.x), Math.round(o.y), o.r, o.kind, o.hp);
+  const g = {n: nonce, s: state, sc: score, h: hearts, cb: combo, iv: Math.round(inv * 100) / 100,
+    p: [P[0].x, P[0].y, P[1].x, P[1].y].map(Math.round), f,
+    sd: seeds.map(s => [s.p, Math.round(s.x), Math.round(s.y), s.got ? 1 : 0]), sl: Math.round((seeds.life || 0) * 10) / 10, e: evQ};
+  room.presence({r: 'h', g}).catch(() => {});
+}
+function sendGuest(now) {
+  if (!room || mode !== 'guest' || now - lastSend < 33) return;
+  lastSend = now;
+  room.presence({r: 'g', x: Math.round(P[1].x), y: Math.round(P[1].y)}).catch(() => {});
+}
+
+/* guest: mirror what Coral's phone says (it is data, checked as numbers) */
+const gf = new Map();
+let tp0 = null;
+function applyHost(g) {
+  hostG = g || null;
+  if (!g || typeof g !== 'object') return;
+  if (g.n !== hostNonce) { hostNonce = g.n; lastEv = Math.max(0, ...(Array.isArray(g.e) ? g.e.map(e => num(e && e.i)) : [0])); }
+  if (Array.isArray(g.e)) for (const ev of g.e) if (ev && num(ev.i) > lastEv) { lastEv = num(ev.i); fx(ev); }
+  const s = g.s;
+  if (s === 'play' && state !== 'play') {
+    hideAll(); own.clear(); reset(); state = 'play'; awake();
+    if (Array.isArray(g.p)) { P[1].x = num(g.p[2], P[1].x); P[1].y = num(g.p[3], P[1].y); }
+  } else if (s === 'over' && state === 'play') { state = 'over'; score = num(g.sc); saveBest(); showOver(); }
+  else if (s === 'lobby' && state !== 'lobby' && state !== 'menu') { state = 'lobby'; hideAll(); $('lobby').hidden = false; }
+  if (state !== 'play' && state !== 'over') return;
+  score = num(g.sc); hearts = clamp(num(g.h, 3), 0, 5); combo = clamp(num(g.cb, 1), 1, 8); inv = num(g.iv);
+  if (Array.isArray(g.p)) tp0 = {x: num(g.p[0], P[0].x), y: num(g.p[1], P[0].y)};
+  const seen = new Set(), f = Array.isArray(g.f) ? g.f : [];
+  for (let i = 0; i + 5 < f.length; i += 6) {
+    const id = num(f[i]); let o = gf.get(id);
+    if (!o) { o = {id, x: num(f[i + 1]), y: num(f[i + 2]), vx: 0, vy: 0, w: Math.random() * 6}; gf.set(id, o); }
+    o.tx = num(f[i + 1]); o.ty = num(f[i + 2]); o.r = clamp(num(f[i + 3], 13), 4, 30); o.kind = num(f[i + 4]); o.hp = num(f[i + 5], 1);
+    seen.add(id);
+  }
+  for (const id of [...gf.keys()]) if (!seen.has(id)) gf.delete(id);
+  foes = [...gf.values()];
+  seeds = (Array.isArray(g.sd) ? g.sd : []).map(a => ({p: a[0] ? 1 : 0, x: num(a[1]), y: num(a[2]), got: !!a[3]}));
+  seeds.life = num(g.sl);
+}
+function guestTick(dt) {
+  const k = Math.min(1, dt * 14);
+  if (tp0) { P[0].x += (tp0.x - P[0].x) * k; P[0].y += (tp0.y - P[0].y) * k; }
+  for (const o of foes) { const nx = o.x + (o.tx - o.x) * k, ny = o.y + (o.ty - o.y) * k; o.vx = nx - o.x || o.vx; o.vy = ny - o.y || o.vy; o.x = nx; o.y = ny; o.w += dt * 14; }
+  const ks = 380 * dt;
+  P[1].x += ((keys.d || keys.arrowright || 0) - (keys.a || keys.arrowleft || 0)) * ks;
+  P[1].y += ((keys.s || keys.arrowdown || 0) - (keys.w || keys.arrowup || 0)) * ks;
+  /* the thread pulls me toward Coral when stretched */
+  const L = tetherLen(), dx = P[1].x - P[0].x, dy = P[1].y - P[0].y, d = Math.hypot(dx, dy);
+  if (d > L) { P[1].x = P[0].x + dx / d * L; P[1].y = P[0].y + dy / d * L; }
+  P[1].x = clamp(P[1].x, R, WW - R); P[1].y = clamp(P[1].y, R, WH - R);
+  if (seeds.length) seeds.life = Math.max(0, seeds.life - dt);
+}
+
+/* ---------- drawing ---------- */
+function glow(x, y, r, c, a = 1) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+}
+function heartPath(x, y, s) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + s * .75);
+  ctx.bezierCurveTo(x - s * 1.3, y - s * .05, x - s * .65, y - s * 1.05, x, y - s * .4);
+  ctx.bezierCurveTo(x + s * .65, y - s * 1.05, x + s * 1.3, y - s * .05, x, y + s * .75);
+  ctx.closePath();
+}
+function hud(flip) {
+  ctx.save();
+  if (flip) { ctx.translate(W, H); ctx.rotate(Math.PI); }
+  const y = H - 32;
+  ctx.font = '700 26px Fredoka, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(score, 18, y);
+  if (combo > 1) { ctx.font = '700 16px Fredoka, system-ui, sans-serif'; ctx.fillStyle = '#ffd166'; ctx.fillText('x' + combo, 22 + ctx.measureText(String(score)).width * 1.7, y); }
+  for (let i = 0; i < 5; i++) {
+    heartPath(W - 24 - i * 26, y + 3, 11);
+    ctx.fillStyle = i < hearts ? '#ff5d8f' : 'rgba(255,255,255,.12)'; ctx.fill();
+  }
+  if (mode !== 'local') {
+    ctx.font = '500 14px Fredoka, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = COL[me()]; ctx.fillText(mode === 'host' ? 'You are Coral' : 'You are Mint', W / 2, y);
+    if (!partner && state === 'play') { ctx.fillStyle = '#ffd166'; ctx.fillText(mode === 'host' ? 'Mint lost connection…' : 'Coral lost connection…', W / 2, 40); }
+  }
+  ctx.restore();
+}
+
+function draw() {
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#231a4a'); bg.addColorStop(.5, '#14122b'); bg.addColorStop(1, '#0f2a33');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) { ctx.globalAlpha = .35 + .35 * Math.sin(clock * 1.5 + s.p); ctx.fillStyle = '#fff'; ctx.fillRect(s.x * W, s.y * H, s.r, s.r); }
+  ctx.globalAlpha = 1;
+
+  ctx.save();
+  if (shake > 0) ctx.translate(rnd(-shake, shake) * .5, rnd(-shake, shake) * .5);
+  ctx.translate(OX, OY); ctx.scale(S, S);
+  if (mode === 'local') {
+    glow(WW / 2, 0, Math.max(WW, WH) * .55, 'rgba(255,138,101,.10)');
+    glow(WW / 2, WH, Math.max(WW, WH) * .55, 'rgba(94,242,194,.09)');
+    ctx.setLineDash([6, 10]); ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, WH / 2); ctx.lineTo(WW, WH / 2); ctx.stroke(); ctx.setLineDash([]);
+  } else {
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, WW, WH);
+  }
+
+  for (const s of seeds) {
+    if (s.got) continue;
+    const pulse = 1 + Math.sin(clock * 6) * .08;
+    glow(s.x, s.y, 40, COL[s.p], .45);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(pulse, pulse);
+    ctx.beginPath(); ctx.rect(s.p ? 0 : -20, -20, 20, 40); ctx.clip();
+    heartPath(0, 4, 18); ctx.fillStyle = COL[s.p]; ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(s.x, s.y, 26, -1.571, -1.571 + 6.283 * clamp((seeds.life || 0) / 11, 0, 1)); ctx.stroke();
+  }
+
+  for (const f of foes) {
+    const a = Math.atan2(f.vy, f.vx), flap = Math.abs(Math.sin(f.w)) * .8 + .3;
+    glow(f.x, f.y, f.r * 2.6, 'rgba(150,110,255,.35)');
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(a);
+    ctx.fillStyle = f.kind === 1 ? '#9b7bff' : f.kind === 2 ? '#c7a6ff' : '#8566e0';
+    ctx.globalAlpha = .75;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(-f.r * .2, sd * f.r * .7 * flap, f.r * .75, f.r * .55 * flap + 2, sd * .5, 0, 6.283); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.fillStyle = '#1c1340';
+    ctx.beginPath(); ctx.ellipse(0, 0, f.r * .8, f.r * .45, 0, 0, 6.283); ctx.fill();
+    if (f.kind === 1) { ctx.strokeStyle = f.hp > 1 ? '#a48cff' : '#ff6b8b'; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.fillStyle = f.kind === 2 ? '#ffd166' : '#ff4d6d';
+    ctx.beginPath(); ctx.arc(f.r * .45, -f.r * .18, Math.max(1.6, f.r * .13), 0, 6.283); ctx.arc(f.r * .45, f.r * .18, Math.max(1.6, f.r * .13), 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
+  const L = tetherLen(), len = Math.hypot(P[1].x - P[0].x, P[1].y - P[0].y);
+  const strain = clamp((len / L - .8) * 5, 0, 1);
+  const tg = ctx.createLinearGradient(P[0].x, P[0].y, P[1].x + .01, P[1].y + .01);
+  tg.addColorStop(0, COL[0]); tg.addColorStop(.5, strain > .5 ? '#ffffff' : '#ffe9a8'); tg.addColorStop(1, COL[1]);
+  ctx.strokeStyle = tg; ctx.lineCap = 'round';
+  ctx.globalAlpha = .25; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.lineWidth = 3 + Math.sin(clock * 10) * .6; ctx.stroke();
+
+  P.forEach((p, i) => {
+    if (inv > 0 && Math.floor(inv * 12) % 2) return;
+    glow(p.x, p.y, 46, COL[i], .5 + Math.sin(clock * 4 + i * 2) * .12);
+    ctx.fillStyle = COL[i]; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x - 4, p.y - 4, 4.5, 0, 6.283); ctx.fill();
+    if (mode !== 'local' && i === me()) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, R + 6, 0, 6.283); ctx.stroke(); }
+  });
+
+  for (const q of parts) { ctx.globalAlpha = clamp(q.l / q.m, 0, 1); ctx.fillStyle = q.c; ctx.fillRect(q.x - 2, q.y - 2, 4, 4); }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const q of texts) {
+    ctx.globalAlpha = clamp(q.l, 0, 1); ctx.fillStyle = q.c; ctx.font = '700 18px Fredoka, system-ui, sans-serif';
+    ctx.save(); ctx.translate(q.x, q.y); if (mode === 'local' && q.y < WH / 2) ctx.rotate(Math.PI); ctx.fillText(q.s, 0, 0); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (state === 'play' || state === 'over') { hud(false); if (mode === 'local') hud(true); }
+}
+
+reset();
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  clock += dt;
+  if (state === 'play') { if (mode === 'guest') guestTick(dt); else sim(dt); }
+  tickFx(dt);
+  sendHost(now); if (state === 'play') sendGuest(now);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
