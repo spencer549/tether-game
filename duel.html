@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Duel</title>
-<meta name="claude:search" content="Duel is a two-player versus fighting game for phones, played side by side on one phone held sideways or on two phones joined by a short code. Two glowing fighters, Ember and Tide, jab, kick, block, jump and unleash a Surge dash on a lantern-lit night arena, best of three rounds with health bars and a round timer.">
+<meta name="claude:search" content="Duel is a two-player versus fighting game for phones, played side by side on one phone held sideways or on two phones joined by a short code. Players pick from six sword-art fighters (flame, water, thunder, wind, stone and ice), customize colour and headgear, then slash, kick, block, jump and unleash a Surge on a lantern-lit night arena, best of three rounds with health bars and a round timer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;background:#120f24;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:Fredoka,system-ui,sans-serif;color:#fff}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-.ov{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px);background:rgba(14,12,34,.78);text-align:center;overflow-y:auto}
+.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
+.ov{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px);background:rgba(14,12,34,.78);text-align:center;overflow-y:auto}
 [hidden]{display:none!important}
 .mid{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:460px}
 .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -29,6 +30,13 @@ button.pick{outline:3px solid #fff;outline-offset:3px}
 .code{font-size:52px;font-weight:700;letter-spacing:6px;color:#ffd166;line-height:1}
 input{font:700 24px Fredoka,system-ui,sans-serif;width:150px;text-align:center;text-transform:uppercase;letter-spacing:4px;padding:10px 12px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;min-height:50px}
 input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pk{background:rgba(255,255,255,.06);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;width:min(100%,400px);text-align:left}
+.pk h3{margin:0;font-size:18px}.pk .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pk button{font-size:14px;padding:4px 6px;min-height:44px;border-radius:12px;background:rgba(255,255,255,.1);color:#fff;line-height:1.15}
+.pk button small{display:block;font-weight:500;font-size:11px;color:#cfc8f5}
+.pk button.on{outline:3px solid #fff;outline-offset:1px;background:rgba(255,255,255,.22)}
+.pk .sws{display:flex;gap:6px;flex-wrap:wrap}.pk .sw{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0}
+.pk .stat{font-size:13px;color:#e8e4ff;margin:0}
 .pad{position:fixed;z-index:3;display:grid;gap:6px;bottom:calc(env(safe-area-inset-bottom) + 8px)}
 .pad button{width:var(--s);height:var(--s);min-height:0;padding:0;border-radius:16px;font-size:calc(var(--s) * .26);background:rgba(20,16,44,.55);color:#fff;border:2px solid var(--c);touch-action:none}
 .pad button.on{background:var(--c);color:#1d1640}
@@ -43,26 +51,33 @@ input:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <div class="ov" id="menu">
   <div class="mid">
     <h1><span class="a">Du</span><span class="b">el</span></h1>
-    <p><b class="a">Ember</b> versus <b class="b">Tide</b>. Jab, kick, block, jump, and fill your meter to unleash a Surge. Best of three rounds.</p>
+    <p>Pick one of six sword-art fighters, make them yours, then slash, kick, block and fill your meter to unleash a Surge. Best of three rounds.</p>
     <div class="row">
       <button id="go">One phone</button>
       <button id="two" class="mint">Two phones</button>
     </div>
-    <p class="small">One phone: hold it sideways between you. Ember uses the left buttons, Tide the right.</p>
+    <p class="small">One phone: hold it sideways between you. Player 1 uses the left buttons, Player 2 the right.</p>
     <p><a href="./">Play Tether, the co-op game</a></p>
   </div>
+</div>
+
+<div class="ov" id="sel" hidden>
+  <h2>Choose your fighters</h2>
+  <div class="row" id="selRow"></div>
+  <div class="row"><button id="selGo">Fight</button><button id="selBack" class="ghost">Back</button></div>
 </div>
 
 <div class="ov" id="lobby" hidden>
   <div class="mid">
     <h2>Two phones</h2>
-    <p>Both of you open this page on your own phone, then each pick a fighter. Ember's phone runs the match.</p>
+    <p>Both of you open this page on your own phone, then each pick a fighter. Player 1's phone runs the match.</p>
     <div class="row">
-      <button id="asHost" class="coral">I'm Ember</button>
-      <button id="asGuest" class="mint">I'm Tide</button>
+      <button id="asHost" class="coral">I'm Player 1</button>
+      <button id="asGuest" class="mint">I'm Player 2</button>
     </div>
     <div id="codeBox" hidden><p>Your fight code</p><div class="code" id="code">…</div></div>
     <div id="joinBox" class="row" hidden><input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Fight code"><button id="joinBtn">Join</button></div>
+    <div id="myPick"></div>
     <p id="lstat">Connecting…</p>
     <button id="lstart" hidden disabled>Fight</button>
     <claude-share></claude-share>
@@ -75,7 +90,7 @@ input:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <h2 id="winner">Ember wins</h2>
     <p id="tally"></p>
     <button id="again">Rematch</button>
-    <p id="waitAgain" hidden>Waiting for Ember to start the rematch…</p>
+    <p id="waitAgain" hidden>Waiting for Player 1 to start the rematch…</p>
     <button id="menuBtn" class="ghost">Menu</button>
   </div>
 </div>
@@ -87,7 +102,28 @@ input:focus-visible{outline:3px solid #fff;outline-offset:2px}
 {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
-const COL = ['#ff8a65', '#5ef2c2'], DARK = ['#b9482f', '#2a9c7c'], NAME = ['Ember', 'Tide'];
+const ROSTER = [
+  {name: 'Ember', art: 'Flame arts', fx: '#ffb347', c: 0, h: 0, hp: 100, spd: 1, pow: 1},
+  {name: 'Tide', art: 'Water arts', fx: '#8fe9ff', c: 1, h: 1, hp: 100, spd: 1, pow: 1},
+  {name: 'Volt', art: 'Thunder arts', fx: '#fff27a', c: 2, h: 4, hp: 88, spd: 1.25, pow: .9},
+  {name: 'Gale', art: 'Wind arts', fx: '#d9ffe0', c: 5, h: 3, hp: 94, spd: 1.15, pow: .95},
+  {name: 'Boulder', art: 'Stone arts', fx: '#d8b48a', c: 4, h: 2, hp: 120, spd: .8, pow: 1.25},
+  {name: 'Frost', art: 'Ice arts', fx: '#dff4ff', c: 3, h: 3, hp: 104, spd: .95, pow: 1.05},
+];
+const COLORS = ['#ff8a65', '#5ef2c2', '#ffd84d', '#8fc7ff', '#c59bff', '#ff6b9a', '#9be37a', '#f2f2f2'];
+const HEADS = ['Flame crest', 'Headband', 'Horns', 'Hood', 'Topknot'];
+const PK = [[0, 0, 0], [1, 1, 1]];
+const COL = [], DARK = [], NAME = [], FXC = [], HEAD = [], STAT = [];
+const shade = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .62).toString(16).padStart(2, '0')).join('');
+function applyPicks() {
+  for (const i of [0, 1]) {
+    const r = ROSTER[PK[i][0]] || ROSTER[0];
+    NAME[i] = r.name; COL[i] = COLORS[PK[i][1]] || COLORS[0]; DARK[i] = shade(COL[i]); FXC[i] = r.fx; HEAD[i] = PK[i][2]; STAT[i] = r;
+    if (F[i]) F[i].mh = r.hp;
+  }
+}
+const cleanPick = a => Array.isArray(a) ? [clampI(a[0], ROSTER.length), clampI(a[1], COLORS.length), clampI(a[2], HEADS.length)] : null;
+function clampI(v, n) { v = Math.floor(Number(v)); return Number.isFinite(v) && v >= 0 && v < n ? v : 0; }
 const WW = 960, WH = 600, GY = 400, GRAV = 2400, WALK = 270, JUMP = 900, ROUND = 60;
 const MOVES = {
   A: {st: .06, ac: .08, rc: .16, dmg: 6, rng: 74, kb: 220, hs: .22, h: 110},
@@ -146,7 +182,7 @@ for (const p of [0, 1]) for (const kind of ['mv', 'act']) {
   el.style.setProperty('--c', COL[p]);
   for (const [b, label] of PADS[kind]) {
     const bt = document.createElement('button');
-    bt.textContent = label; bt.dataset.b = b; bt.setAttribute('aria-label', NAME[p] + ' ' + label);
+    bt.textContent = label; bt.dataset.b = b; bt.setAttribute('aria-label', 'Player ' + (p + 1) + ' ' + label);
     const who = () => mode === 'local' ? p : me();
     bt.addEventListener('pointerdown', e => { e.preventDefault(); try { bt.setPointerCapture(e.pointerId) } catch (er) {} press(who(), b); bt.classList.add('on'); });
     const up = () => { release(who(), b); bt.classList.remove('on'); };
@@ -171,6 +207,7 @@ function placePads() {
 }
 function showPads(on) {
   for (const p of [0, 1]) {
+    $('mv' + p).style.setProperty('--c', COL[p]); $('act' + p).style.setProperty('--c', COL[p]);
     const vis = on && (mode === 'local' || p === me());
     $('mv' + p).hidden = !vis; $('act' + p).hidden = !vis;
   }
@@ -191,11 +228,12 @@ addEventListener('keyup', e => { const m = keyMap(e.key.toLowerCase()); if (m) r
 
 /* ---------- match state ---------- */
 const F = [0, 1].map(i => ({id: i}));
+applyPicks();
 let parts = [], rings = [];
 let state = 'menu', phase = 'intro', pt = 0, round = 1, timer = ROUND, wins = [0, 0], hitstop = 0, shake = 0, clock = 0, msg = '', msgT = 0, lastWinner = -1;
 
 function resetFighters() {
-  for (const f of F) Object.assign(f, {x: f.id ? 660 : 300, y: GY, vx: 0, vy: 0, face: f.id ? -1 : 1, hp: 100, st: 'idle', t: 0, mv: null, hit: false, stun: 0});
+  for (const f of F) Object.assign(f, {x: f.id ? 660 : 300, y: GY, vx: 0, vy: 0, face: f.id ? -1 : 1, hp: STAT[f.id].hp, mh: STAT[f.id].hp, st: 'idle', t: 0, mv: null, hit: false, stun: 0});
 }
 function newMatch() { wins = [0, 0]; round = 1; for (const f of F) f.meter = 0; newRound(); }
 function newRound() { resetFighters(); timer = ROUND; phase = 'intro'; pt = 0; parts = []; rings = []; say('Round ' + round, 1.1); fx({k: 'bell'}); }
@@ -208,7 +246,7 @@ function fx(ev) {
   switch (ev.k) {
     case 'hit': {
       const big = !!ev.big;
-      for (let i = 0; i < (big ? 30 : 16); i++) { const a = Math.random() * 6.283, s = rnd(120, big ? 520 : 320); parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: rnd(.25, .5), m: .5, c: i % 3 ? '#fff4c2' : COL[ev.p ? 0 : 1]}); }
+      for (let i = 0; i < (big ? 30 : 16); i++) { const a = Math.random() * 6.283, s = rnd(120, big ? 520 : 320); parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: rnd(.25, .5), m: .5, c: i % 3 ? FXC[ev.p ? 0 : 1] : '#ffffff'}); }
       rings.push({x, y, r: 10, l: .25, c: big ? '#ffd166' : '#ffffff'});
       shake = big ? 16 : 8; buzz(big ? 120 : 45);
       beep(big ? 90 : 150, big ? .3 : .12, 'square', .14, .5); beep(big ? 600 : 900, .05, 'triangle', .06); break;
@@ -234,7 +272,7 @@ function tryHit(f, o, m) {
   if (dx <= 0 || dx > m.rng + 30 || dy > m.h || o.st === 'ko') return;
   f.hit = true;
   const blocked = o.st === 'block' && o.face === -f.face;
-  let dmg = m.dmg, kb = m.kb;
+  let dmg = Math.round(m.dmg * STAT[f.id].pow), kb = m.kb;
   if (blocked) { dmg = Math.max(1, Math.round(dmg * .2)); kb *= .45; }
   else { o.st = 'stun'; o.t = 0; o.stun = m.hs; o.mv = null; if (m === MOVES.X || o.y < GY) o.vy = -380; }
   o.hp = Math.max(0, o.hp - dmg); o.vx = f.face * kb;
@@ -261,7 +299,7 @@ function stepF(f, o, inp, pr, dt) {
     else if (pr.B) startAtk(f, 'B');
     else if (inp.S && ground) { if (f.st !== 'block') { f.st = 'block'; f.t = 0; } f.vx *= .7; }
     else if (ground) {
-      f.vx = dir * WALK * (dir === -f.face ? .8 : 1);
+      f.vx = dir * WALK * STAT[f.id].spd * (dir === -f.face ? .8 : 1);
       const ns = dir ? 'walk' : 'idle'; if (f.st !== ns) { f.st = ns; f.t = 0; }
       if (pr.U) { f.vy = -JUMP; f.st = 'air'; f.t = 0; fx({k: 'jump'}); }
     } else { f.vx = clamp(f.vx + dir * WALK * dt * 4, -WALK, WALK); }
@@ -324,14 +362,36 @@ function tickFx(dt) {
   for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.l -= dt; q.r += 420 * dt; if (q.l <= 0) rings.splice(i, 1); }
 }
 
-const hideAll = () => { for (const id of ['menu', 'lobby', 'over']) $(id).hidden = true; };
+const hideAll = () => { for (const id of ['menu', 'lobby', 'over', 'sel']) $(id).hidden = true; };
+function picker(p, onChange) {
+  const box = document.createElement('div'); box.className = 'pk';
+  const draw = () => {
+    const r = ROSTER[PK[p][0]], dots = v => '●'.repeat(Math.round(v * 3)).padEnd(4, '○');
+    box.innerHTML = '';
+    const h = document.createElement('h3'); h.textContent = 'Player ' + (p + 1) + ': ' + r.name; h.style.color = COLORS[PK[p][1]]; box.appendChild(h);
+    const st = document.createElement('p'); st.className = 'stat'; st.textContent = r.art + ' · Speed ' + dots(r.spd) + ' · Power ' + dots(r.pow) + ' · Health ' + r.hp; box.appendChild(st);
+    const g = document.createElement('div'); g.className = 'grid';
+    ROSTER.forEach((f, i) => { const b = document.createElement('button'); b.textContent = f.name; const sm = document.createElement('small'); sm.textContent = f.art; b.appendChild(sm); b.classList.toggle('on', PK[p][0] === i); b.onclick = () => { PK[p] = [i, f.c, f.h]; changed(); }; g.appendChild(b); });
+    box.appendChild(g);
+    const sw = document.createElement('div'); sw.className = 'sws';
+    COLORS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = c; b.setAttribute('aria-label', 'Colour ' + (i + 1)); b.classList.toggle('on', PK[p][1] === i); b.onclick = () => { PK[p][1] = i; changed(); }; sw.appendChild(b); });
+    box.appendChild(sw);
+    const hg = document.createElement('div'); hg.className = 'grid';
+    HEADS.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', PK[p][2] === i); b.onclick = () => { PK[p][2] = i; changed(); }; hg.appendChild(b); });
+    box.appendChild(hg);
+  };
+  const changed = () => { applyPicks(); draw(); onChange && onChange(); };
+  draw(); return box;
+}
+$('selGo').addEventListener('click', () => { mode = 'local'; start(); });
+$('selBack').addEventListener('click', () => { hideAll(); $('menu').hidden = false; });
 function start() {
-  audioOn(); awake(); hideAll();
+  audioOn(); awake(); hideAll(); applyPicks();
   for (const p of [0, 1]) { Object.assign(last[p], IN[p].c); }
   if (mode === 'host' && partner) pinned = partner.peer || null;
   state = 'play'; newMatch(); showPads(true);
 }
-$('go').addEventListener('click', () => { mode = 'local'; start(); });
+$('go').addEventListener('click', () => { audioOn(); hideAll(); const r = $('selRow'); r.innerHTML = ''; r.append(picker(0), picker(1)); $('sel').hidden = false; });
 $('again').addEventListener('click', start);
 $('menuBtn').addEventListener('click', toMenu);
 function toMenu() {
@@ -396,7 +456,7 @@ async function hostPeer() {
   const p = peer = new Peer('duel-game-' + code);
   p.on('open', () => lobbyText());
   p.on('connection', c => { if (conn && conn.open) { try { c.close() } catch (e) {} return; } wire(c); });
-  p.on('error', e => { if (peer !== p) return; if (e.type === 'unavailable-id') hostPeer().catch(libFail); else { peerErr = 'Connection trouble (' + e.type + '). Tap I\'m Ember to try again.'; lobbyText(); } });
+  p.on('error', e => { if (peer !== p) return; if (e.type === 'unavailable-id') hostPeer().catch(libFail); else { peerErr = 'Connection trouble (' + e.type + '). Tap I\'m Player 1 to try again.'; lobbyText(); } });
   p.on('disconnected', () => { try { if (peer === p) p.reconnect() } catch (e) {} });
   lobbyText();
 }
@@ -405,7 +465,7 @@ async function joinPeer(c) {
   endPeer();
   const p = peer = new Peer();
   p.on('open', () => { if (peer === p) wire(p.connect('duel-game-' + c, {serialization: 'json', reliable: true})); });
-  p.on('error', e => { if (peer !== p) return; peerErr = e.type === 'peer-unavailable' ? 'No fight with that code. Check it with Ember.' : 'Connection trouble (' + e.type + '). Try again.'; lobbyText(); });
+  p.on('error', e => { if (peer !== p) return; peerErr = e.type === 'peer-unavailable' ? 'No fight with that code. Check it with Player 1.' : 'Connection trouble (' + e.type + '). Try again.'; lobbyText(); });
   $('lstat').textContent = 'Joining…';
   setTimeout(() => { if (peer === p && mode === 'guest' && !partner && !peerErr) { peerErr = 'Could not join. That fight may already have two players, or the code is wrong.'; lobbyText(); } }, 8000);
 }
@@ -429,6 +489,7 @@ function scan() {
       const c = pr.c && typeof pr.c === 'object' ? pr.c : {};
       guestIn = {b: num(pr.b) & 127, c: {U: num(c.U), A: num(c.A), B: num(c.B), X: num(c.X)}};
       if (!was) Object.assign(last[1], guestIn.c);
+      const gp = cleanPick(pr.pk); if (gp && state !== 'play') { PK[1] = gp; applyPicks(); }
     } else guestIn = null;
   } else applyHost(partner && partner.presence && partner.presence.g);
   lobbyText();
@@ -443,9 +504,9 @@ function lobbyText() {
   $('codeBox').hidden = !(viaPeer && mode === 'host'); $('code').textContent = code || '…';
   $('joinBox').hidden = !(viaPeer && mode === 'guest' && !partner);
   if (peerErr) { st.textContent = peerErr; return; }
-  if (mode === 'host') st.textContent = partner ? 'Tide is here. Tap Fight when you are both ready.' : viaPeer ? 'Tell Tide this code. Waiting for them to join…' : 'Waiting for your partner to open this page and tap I\'m Tide…';
-  else if (mode === 'guest') st.textContent = partner ? 'Connected. Waiting for Ember to tap Fight…' : viaPeer ? 'Type the code on Ember\'s screen, then tap Join.' : 'Waiting for your partner to open this page and tap I\'m Ember…';
-  else st.textContent = 'Pick your fighter. You need one Ember and one Tide.';
+  if (mode === 'host') st.textContent = partner ? 'Player 2 is here. Tap Fight when you are both ready.' : viaPeer ? 'Tell Player 2 this code. Waiting for them to join…' : 'Waiting for your partner to open this page and tap I\'m Player 2…';
+  else if (mode === 'guest') st.textContent = partner ? 'Connected. Waiting for Player 1 to tap Fight…' : viaPeer ? 'Type the code on Player 1\'s screen, then tap Join.' : 'Waiting for your partner to open this page and tap I\'m Player 1…';
+  else st.textContent = 'Pick Player 1 or Player 2, then choose your fighter.';
 }
 roomReady.then(() => { roomPending = false; lobbyText(); });
 $('two').addEventListener('click', () => { audioOn(); hideAll(); $('lobby').hidden = false; lobbyText(); });
@@ -454,8 +515,9 @@ function pickRole(m) {
   if (!room) { lobbyText(); return; }
   mode = m; state = 'lobby'; lastEv = -1; hostNonce = null; peerErr = ''; pinned = null; resetFighters();
   if (viaPeer) { if (m === 'host') hostPeer().catch(libFail); else endPeer(); }
-  if (m === 'host') room.presence({r: 'h', b: null, c: null, g: {n: nonce, s: 'lobby'}}).catch(() => {});
-  else room.presence({r: 'g', g: null, b: 0, c: IN[1].c}).catch(() => {});
+  const mp = $('myPick'); mp.innerHTML = ''; mp.appendChild(picker(m === 'host' ? 0 : 1, () => { if (mode === 'guest') room.presence({pk: PK[1]}).catch(() => {}); }));
+  if (m === 'host') room.presence({r: 'h', b: null, c: null, pk: null, g: {n: nonce, s: 'lobby', pk: PK}}).catch(() => {});
+  else room.presence({r: 'g', g: null, b: 0, c: IN[1].c, pk: PK[1]}).catch(() => {});
   scan();
 }
 $('asHost').addEventListener('click', () => pickRole('host'));
@@ -475,7 +537,7 @@ function sendHost(now) {
   const f = [];
   for (const o of F) f.push(Math.round(o.x), Math.round(o.y), o.face, STATES.indexOf(o.st), Math.round(o.t * 100), o.hp, Math.round(o.meter || 0), o.mv ? MVS.indexOf(o.mv) : -1);
   const s = state === 'play' ? 'play' : state === 'over' ? 'over' : 'lobby';
-  room.presence({r: 'h', g: {n: nonce, s, ph: phase, rd: round, tm: Math.ceil(timer), w: wins, f, m: msgT > 0 ? msg : '', mt: Math.round(Math.max(0, msgT) * 10) / 10, e: evQ}}).catch(() => {});
+  room.presence({r: 'h', g: {n: nonce, s, pk: PK, ph: phase, rd: round, tm: Math.ceil(timer), w: wins, f, m: msgT > 0 ? msg : '', mt: Math.round(Math.max(0, msgT) * 10) / 10, e: evQ}}).catch(() => {});
 }
 function sendGuest(now) {
   if (!room || mode !== 'guest' || now - lastSend < 33) return;
@@ -488,6 +550,7 @@ function applyHost(g) {
   if (!g || typeof g !== 'object') return;
   if (g.n !== hostNonce) { hostNonce = g.n; lastEv = Math.max(0, ...(Array.isArray(g.e) ? g.e.map(e => num(e && e.i)) : [0])); }
   if (Array.isArray(g.e)) for (const ev of g.e.slice(-12)) if (ev && num(ev.i) > lastEv) { lastEv = num(ev.i); fx(ev); }
+  const hp0 = Array.isArray(g.pk) && cleanPick(g.pk[0]); if (hp0) { PK[0] = hp0; applyPicks(); }
   if (g.s === 'play' && state !== 'play') { if (partner) pinned = partner.peer || null; hideAll(); awake(); state = 'play'; showPads(true); resetFighters(); }
   if (state !== 'play' && state !== 'over') return;
   phase = ['intro', 'fight', 'ko', 'over'].includes(g.ph) ? g.ph : phase;
@@ -503,7 +566,7 @@ function applyHost(g) {
     const st = STATES[num(a[3])] || 'idle';
     if (st !== o.st) o.t = 0;
     o.st = st; o.t = Math.max(o.t, num(a[4]) / 100);
-    o.hp = clamp(num(a[5], 100), 0, 100); o.meter = clamp(num(a[6]), 0, 100); o.mv = MVS[num(a[7], -1)] || null;
+    o.hp = clamp(num(a[5], 100), 0, 200); o.meter = clamp(num(a[6]), 0, 100); o.mv = MVS[num(a[7], -1)] || null;
   }
   if (g.s === 'over' && state === 'play') { state = 'over'; matchOver(); }
 }
@@ -600,12 +663,22 @@ function fighter(f) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, GY - f.y + 2, 38, 7, 0, 0, 6.283); ctx.fill();
   ctx.scale(f.face, 1);
   if (f.st === 'ko') ctx.rotate(-Math.min(1, f.t * 3) * 1.45);
-  if (f.st === 'atk' && f.mv === 'X') { ctx.globalAlpha = .25; ctx.translate(-30, 0); body(P, c, c); ctx.translate(30, 0); ctx.globalAlpha = 1; }
+  if (f.st === 'atk' && f.mv === 'X') { ctx.globalAlpha = .25; ctx.translate(-30, 0); body(P, c, c, f.id); ctx.translate(30, 0); ctx.globalAlpha = 1; }
   glow(P.sh[0], P.sh[1] + 20, 80, f.id ? 'rgba(94,242,194,.25)' : 'rgba(255,138,101,.25)');
-  body(P, c, d);
+  body(P, c, d, f.id);
+  if (f.st === 'atk' && f.mv) {
+    const m = MOVES[f.mv];
+    if (f.t >= m.st && f.t < m.st + m.ac + .06) {
+      const big = f.mv === 'X', r = big ? 120 : f.mv === 'B' ? 90 : 72;
+      ctx.globalAlpha = .75; ctx.strokeStyle = FXC[f.id]; ctx.lineWidth = big ? 14 : 8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(20, -95, r, -1.3, .7); ctx.stroke();
+      if (big) { ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(20, -95, r - 18, -1.1, .5); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+  }
   ctx.restore();
 }
-function body(P, c, d) {
+function body(P, c, d, id) {
   seg([P.hip, P.bk, P.bf], 11, d);
   seg([P.sh, P.be, P.bh], 10, d);
   seg([P.hip, P.sh], 18, c);
@@ -615,23 +688,36 @@ function body(P, c, d) {
   ctx.fillStyle = '#1b1438'; ctx.fillRect(P.hd[0] + 2, P.hd[1] - 5, 15, 7);
   ctx.fillStyle = '#fff'; ctx.fillRect(P.hd[0] + 9, P.hd[1] - 3, 5, 3);
   seg([P.sh, P.fe, P.fh], 11, c);
+  const dx = P.fh[0] - P.fe[0], dy = P.fh[1] - P.fe[1], dl = Math.hypot(dx, dy) || 1;
+  const tip = [P.fh[0] + dx / dl * 58, P.fh[1] + dy / dl * 58];
+  seg([P.fh, tip], 5, '#e9f1ff'); seg([P.fh, [P.fh[0] - dx / dl * 10, P.fh[1] - dy / dl * 10]], 7, '#2a2050');
   ctx.fillStyle = '#fff6e0'; ctx.beginPath(); ctx.arc(P.fh[0], P.fh[1], 7, 0, 6.283); ctx.fill();
 }
 function hair(f) {
   /* Ember's flame crest and Tide's headband ribbon, drawn in world space after the body */
   const P = pose(f), hx = f.x + P.hd[0] * f.face, hy = f.y + P.hd[1];
   if (f.st === 'ko') return;
-  if (f.id === 0) {
+  const h = HEAD[f.id], fc = f.face;
+  if (h === 0) {
     for (let i = 0; i < 3; i++) {
       const fl = Math.sin(clock * 14 + i * 2) * 4;
-      ctx.fillStyle = i === 1 ? '#ffd166' : '#ff6a3d';
-      ctx.beginPath(); ctx.moveTo(hx - 12 + i * 8, hy - 10); ctx.lineTo(hx - 16 * f.face + i * 6 + fl, hy - 34 - (i === 1 ? 8 : 0)); ctx.lineTo(hx - 4 + i * 8, hy - 12); ctx.fill();
+      ctx.fillStyle = i === 1 ? '#ffd166' : FXC[f.id];
+      ctx.beginPath(); ctx.moveTo(hx - 12 + i * 8, hy - 10); ctx.lineTo(hx - 16 * fc + i * 6 + fl, hy - 34 - (i === 1 ? 8 : 0)); ctx.lineTo(hx - 4 + i * 8, hy - 12); ctx.fill();
     }
-  } else {
+  } else if (h === 1) {
     ctx.strokeStyle = '#e8fffa'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(hx - 14 * f.face, hy - 8);
-    for (let i = 1; i <= 4; i++) ctx.lineTo(hx - (14 + i * 9) * f.face, hy - 6 + Math.sin(clock * 9 - i) * 5);
+    ctx.beginPath(); ctx.moveTo(hx - 14 * fc, hy - 8);
+    for (let i = 1; i <= 4; i++) ctx.lineTo(hx - (14 + i * 9) * fc, hy - 6 + Math.sin(clock * 9 - i) * 5);
     ctx.stroke();
+  } else if (h === 2) {
+    ctx.fillStyle = '#f5e6c8';
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + sd * 8, hy - 12); ctx.quadraticCurveTo(hx + sd * 20, hy - 26, hx + sd * 14, hy - 38); ctx.lineTo(hx + sd * 4, hy - 14); ctx.fill(); }
+  } else if (h === 3) {
+    ctx.fillStyle = DARK[f.id]; ctx.beginPath(); ctx.arc(hx - 3 * fc, hy - 2, 21, Math.PI * .95, Math.PI * 2.05); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx - 18 * fc, hy - 6); ctx.lineTo(hx - 34 * fc, hy + 10 + Math.sin(clock * 6) * 3); ctx.lineTo(hx - 14 * fc, hy + 6); ctx.fill();
+  } else {
+    ctx.fillStyle = '#1b1438'; ctx.beginPath(); ctx.arc(hx - 6 * fc, hy - 20, 8, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = FXC[f.id]; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - 12 * fc, hy - 18); ctx.lineTo(hx - 24 * fc, hy - 10 + Math.sin(clock * 7) * 3); ctx.stroke();
   }
 }
 function hud() {
@@ -640,7 +726,7 @@ function hud() {
   for (const i of [0, 1]) {
     const f = F[i], x = i ? WW - 24 - bw : 24;
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x - 3, y - 3, bw + 6, 28);
-    const w = bw * (f.hp || 0) / 100;
+    const w = bw * clamp((f.hp || 0) / (f.mh || 100), 0, 1);
     ctx.fillStyle = COL[i]; ctx.fillRect(i ? x + bw - w : x, y, w, 22);
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, y + 32, bw * .6, 8);
     ctx.fillStyle = (f.meter || 0) >= 100 ? '#ffd166' : 'rgba(255,209,102,.6)';
@@ -659,7 +745,7 @@ function hud() {
   if (mode !== 'local') {
     ctx.font = '500 18px Fredoka, system-ui, sans-serif'; ctx.fillStyle = COL[me()];
     ctx.fillText('You are ' + NAME[me()], WW / 2, 92);
-    if (!partner && state === 'play') { ctx.fillStyle = '#ffd166'; ctx.fillText((mode === 'host' ? 'Tide' : 'Ember') + ' lost connection…', WW / 2, 118); }
+    if (!partner && state === 'play') { ctx.fillStyle = '#ffd166'; ctx.fillText(NAME[1 - me()] + ' lost connection…', WW / 2, 118); }
   }
   if (msgT > 0 && msg) {
     const a = clamp(msgT * 3, 0, 1), sc = 1 + Math.max(0, .3 - msgT) * .5;
