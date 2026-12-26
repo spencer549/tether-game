@@ -214,6 +214,7 @@ const hideAll = () => { for (const id of ['menu', 'lobby', 'over', 'pause']) $(i
 
 const awake = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} };
 function start() {
+  if (mode === 'host' && partner) pinned = partner.peer || null;
   awake(); audioOn(); own.clear(); layout(); reset(); state = 'play'; hideAll(); fx({k: 'start'});
 }
 $('go').addEventListener('click', () => { mode = 'local'; start(); });
@@ -241,6 +242,7 @@ function gameOver() { state = 'over'; fx({k: 'over'}); saveBest(); showOver(); }
 function toMenu() {
   if (room && mode !== 'local') room.presence({r: null, g: null, x: null, y: null}).catch(() => {});
   if (viaPeer) endPeer();
+  pinned = null;
   mode = 'local'; state = 'menu'; layout(); reset(); hideAll(); $('menu').hidden = false;
 }
 
@@ -342,7 +344,7 @@ function tickFx(dt) {
 
 /* ---------- two phones ---------- */
 let room = null, partner = null, guestIn = null, hostG = null, lastEv = -1, hostNonce = null, lastSend = 0;
-let roomPending = true, viaPeer = false, peer = null, conn = null, code = '', peerErr = '';
+let pinned = null, roomPending = true, viaPeer = false, peer = null, conn = null, code = '', peerErr = '';
 const nonce = Math.random().toString(36).slice(2, 10);
 const inClaude = !!(window.claude && window.claude.use);
 
@@ -373,8 +375,13 @@ function wire(c) {
   if (conn && conn !== c) try { conn.close() } catch (e) {}
   conn = c;
   c.on('open', () => { room.resend(); lobbyText(); });
-  c.on('data', d => { if (conn === c) room.recv(d); });
-  c.on('close', () => { if (conn === c) { conn = null; room.drop(); } });
+  let got = false;
+  c.on('data', d => { got = true; if (conn === c) room.recv(d); });
+  c.on('close', () => {
+    if (conn !== c) return;
+    conn = null; room.drop();
+    if (!got && mode === 'guest') { peerErr = 'That game already has two players.'; lobbyText(); }
+  });
   c.on('error', () => {});
 }
 function endPeer() {
@@ -391,7 +398,7 @@ async function hostPeer() {
   code = newCode();
   const p = peer = new Peer('tether-game-' + code);
   p.on('open', () => lobbyText());
-  p.on('connection', c => wire(c));
+  p.on('connection', c => { if (conn && conn.open) { try { c.close() } catch (e) {} return; } wire(c); });
   p.on('error', e => { if (peer !== p) return; if (e.type === 'unavailable-id') hostPeer().catch(libFail); else { peerErr = 'Connection trouble (' + e.type + '). Tap I\'m Coral to try again.'; lobbyText(); } });
   p.on('disconnected', () => { try { if (peer === p) p.reconnect() } catch (e) {} });
   lobbyText();
@@ -403,6 +410,7 @@ async function joinPeer(c) {
   p.on('open', () => { if (peer === p) wire(p.connect('tether-game-' + c, {serialization: 'json', reliable: true})); });
   p.on('error', e => { if (peer !== p) return; peerErr = e.type === 'peer-unavailable' ? 'No game with that code. Check it with Coral.' : 'Connection trouble (' + e.type + '). Try again.'; lobbyText(); });
   peerErr = ''; $('lstat').textContent = 'Joining…';
+  setTimeout(() => { if (peer === p && mode === 'guest' && !partner && !peerErr) { peerErr = 'Could not join. That game may already have two players, or the code is wrong.'; lobbyText(); } }, 8000);
 }
 
 const roomReady = (async () => {
@@ -418,7 +426,7 @@ function scan() {
   const want = mode === 'host' ? 'g' : 'h';
   const list = room.peers().filter(p => !p.sameTab && p.kind === 'viewer' && p.presence && p.presence.r === want);
   list.sort((a, b) => b.updatedAt - a.updatedAt);
-  partner = list[0] || null;
+  partner = (pinned && list.find(p => p.peer === pinned)) || (pinned ? null : list[0]) || null;
   if (mode === 'host') {
     const pr = partner && partner.presence;
     guestIn = pr && Number.isFinite(+pr.x) && Number.isFinite(+pr.y) ? {x: clamp(+pr.x, R, WW - R), y: clamp(+pr.y, R, WH - R)} : null;
@@ -448,7 +456,7 @@ $('two').addEventListener('click', () => { audioOn(); hideAll(); $('lobby').hidd
 function pickRole(m) {
   audioOn();
   if (!room) { lobbyText(); return; }
-  mode = m; layout(); reset(); state = 'lobby'; lastEv = -1; hostNonce = null; peerErr = '';
+  mode = m; layout(); reset(); state = 'lobby'; lastEv = -1; hostNonce = null; peerErr = ''; pinned = null;
   if (viaPeer) { if (m === 'host') hostPeer().catch(libFail); else endPeer(); }
   if (m === 'host') room.presence({r: 'h', x: null, y: null, g: {n: nonce, s: 'lobby'}}).catch(() => {});
   else room.presence({r: 'g', g: null, x: Math.round(P[1].x), y: Math.round(P[1].y)}).catch(() => {});
@@ -492,6 +500,7 @@ function applyHost(g) {
   const s = g.s;
   if (s === 'play' && state !== 'play') {
     hideAll(); own.clear(); reset(); state = 'play'; awake();
+    if (partner) pinned = partner.peer || null;
     if (Array.isArray(g.p)) { P[1].x = num(g.p[2], P[1].x); P[1].y = num(g.p[3], P[1].y); }
   } else if (s === 'over' && state === 'play') { state = 'over'; score = num(g.sc); saveBest(); showOver(); }
   else if (s === 'lobby' && state !== 'lobby' && state !== 'menu') { state = 'lobby'; hideAll(); $('lobby').hidden = false; }
