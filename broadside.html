@@ -634,9 +634,12 @@ function scan() {
   if (screen === 'wait' && S[them].ready && S[me()].ready) screen = 'play';
   /* answer their new shots against my fleet */
   let changed = false;
-  while (myRes.length < foeVols.length && S[me()].ready) {
+  /* only answer a shot fired in their turn: Admiral 1 fires when both have fired equally, Admiral 2 when Admiral 1 is one ahead */
+  const theirTurn = () => mode === 'host' ? myRes.length < myVols.length : myRes.length === myVols.length;
+  while (myRes.length < foeVols.length && S[me()].ready && winner < 0 && theirTurn()) {
     const q = foeVols[myRes.length]; if (!Array.isArray(q)) break;
-    const vol = {t: ['s', 'b', 'r'].includes(q[0]) ? q[0] : 's', c: clampN(Math.floor(num(q[1])), 0, N * N - 1)};
+    let vol = {t: ['s', 'b', 'r'].includes(q[0]) ? q[0] : 's', c: clampN(Math.floor(num(q[1])), 0, N * N - 1)};
+    if ((vol.t === 'r' && !S[them].radarLeft) || (vol.t === 'b' && !S[them].barrageLeft)) vol = {t: 's', c: vol.c};
     if (vol.t === 'r') S[them].radarLeft = 0; if (vol.t === 'b') S[them].barrageLeft = 0;
     const res = resolve(S[me()], vol);
     myRes.push(res); changed = true;
@@ -647,12 +650,14 @@ function scan() {
   /* learn from their answers to my shots */
   while (applied < answers.length && applied < myVols.length) {
     const res = cleanRes(answers[applied], myVols[applied]); applied++;
+    const sunkNow = S[me()].sunkSeen.length + res.sunk.filter(s => !S[me()].sunkSeen.some(q => q.cells[0] === s.cells[0])).length;
+    res.dead = sunkNow >= FLEET.length;
     settle(me(), res, true);
     if (res.dead) winner = me();
   }
-  if (Array.isArray(sb.f) && winner >= 0) theirFleet = sb.f.filter(Array.isArray).map(c => ({cells: c.map(x => clampN(num(x), 0, N * N - 1)), len: c.length, v: c[1] - c[0] === N}));
+  if (Array.isArray(sb.f) && winner >= 0) theirFleet = sb.f.slice(0, FLEET.length).filter(Array.isArray).map(c => c.slice(0, 4)).map(c => ({cells: c.map(x => clampN(num(x), 0, N * N - 1)), len: c.length, v: c[1] - c[0] === N}));
   /* turns alternate: Admiral 1 shoots when both have fired the same number of times */
-  const hv = mode === 'host' ? myVols.length : foeVols.length, gv = mode === 'host' ? foeVols.length : myVols.length;
+  const hv = mode === 'host' ? myVols.length : myRes.length, gv = mode === 'host' ? myRes.length : myVols.length;
   turn = hv === gv ? 0 : 1;
   if (winner >= 0 && screen === 'play') { publish(); setTimeout(gameOver, 1400); screen = 'ending'; }
   if (changed) publish();
@@ -669,9 +674,10 @@ function cleanRes(a, vol) {
   a = a && typeof a === 'object' ? a : {};
   if (vol.t === 'r') return {t: 'r', c: vol.c, n: clampN(num(a.n), 0, 9)};
   const ok = pattern(vol.c, vol.t);
-  const cells = (Array.isArray(a.cells) ? a.cells : []).filter(q => Array.isArray(q) && ok.includes(num(q[0], -1))).map(q => [num(q[0]), q[1] ? 1 : 0]);
+  const got = (Array.isArray(a.cells) ? a.cells : []).slice(0, 5);
+  const cells = ok.map(x => { const q = got.find(q => Array.isArray(q) && num(q[0], -1) === x); return [x, q && q[1] ? 1 : 0]; });
   const sunk = (Array.isArray(a.sunk) ? a.sunk : []).slice(0, 5).filter(s => s && Array.isArray(s.cells)).map(s => ({n: String(s.n || 'ship').slice(0, 20), cells: s.cells.slice(0, 4).map(x => clampN(num(x), 0, N * N - 1))}));
-  return {t: vol.t, c: vol.c, cells, sunk, dead: !!a.dead};
+  return {t: vol.t, c: vol.c, cells, sunk, dead: false};
 }
 function lobbyText() {
   if ($('lobby').hidden) return;
