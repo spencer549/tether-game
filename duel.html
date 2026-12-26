@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Duel</title>
+<meta name="claude:search" content="Duel is a two-player versus fighting game for phones, played side by side on one phone held sideways or on two phones joined by a short code. Two glowing fighters, Ember and Tide, jab, kick, block, jump and unleash a Surge dash on a lantern-lit night arena, best of three rounds with health bars and a round timer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#120f24;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:Fredoka,system-ui,sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px);background:rgba(14,12,34,.78);text-align:center;overflow-y:auto}
+[hidden]{display:none!important}
+.mid{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:460px}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+h1{font-size:52px;line-height:1.05;margin:0;font-weight:700}
+h2{font-size:26px;line-height:1.1;margin:0;font-weight:700}
+p{margin:2px 0;font-size:16px;line-height:1.4;color:#e8e4ff}
+.a{color:#ff8a65}.b{color:#5ef2c2}
+.small{font-size:13px;color:#b9b2e6}
+a{color:#ffd166}
+button{font:700 19px Fredoka,system-ui,sans-serif;padding:12px 30px;border-radius:999px;border:0;background:#ffd166;color:#1d1640;min-height:50px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+button.coral{background:#ff8a65}button.mint{background:#5ef2c2}
+button.ghost{background:transparent;color:#e8e4ff;border:2px solid rgba(255,255,255,.3);font-size:16px;padding:8px 22px;min-height:44px}
+button.pick{outline:3px solid #fff;outline-offset:3px}
+.code{font-size:52px;font-weight:700;letter-spacing:6px;color:#ffd166;line-height:1}
+input{font:700 24px Fredoka,system-ui,sans-serif;width:150px;text-align:center;text-transform:uppercase;letter-spacing:4px;padding:10px 12px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;min-height:50px}
+input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pad{position:fixed;z-index:3;display:grid;gap:6px;bottom:calc(env(safe-area-inset-bottom) + 8px)}
+.pad button{width:var(--s);height:var(--s);min-height:0;padding:0;border-radius:16px;font-size:calc(var(--s) * .26);background:rgba(20,16,44,.55);color:#fff;border:2px solid var(--c);touch-action:none}
+.pad button.on{background:var(--c);color:#1d1640}
+.pad button.ready{background:#ffd166;color:#1d1640;border-color:#ffd166;box-shadow:0 0 18px #ffd166}
+.mv{grid-template-columns:repeat(3,var(--s))}
+.act{grid-template-columns:repeat(2,var(--s))}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="ov" id="menu">
+  <div class="mid">
+    <h1><span class="a">Du</span><span class="b">el</span></h1>
+    <p><b class="a">Ember</b> versus <b class="b">Tide</b>. Jab, kick, block, jump, and fill your meter to unleash a Surge. Best of three rounds.</p>
+    <div class="row">
+      <button id="go">One phone</button>
+      <button id="two" class="mint">Two phones</button>
+    </div>
+    <p class="small">One phone: hold it sideways between you. Ember uses the left buttons, Tide the right.</p>
+    <p><a href="./">Play Tether, the co-op game</a></p>
+  </div>
+</div>
+
+<div class="ov" id="lobby" hidden>
+  <div class="mid">
+    <h2>Two phones</h2>
+    <p>Both of you open this page on your own phone, then each pick a fighter. Ember's phone runs the match.</p>
+    <div class="row">
+      <button id="asHost" class="coral">I'm Ember</button>
+      <button id="asGuest" class="mint">I'm Tide</button>
+    </div>
+    <div id="codeBox" hidden><p>Your fight code</p><div class="code" id="code">…</div></div>
+    <div id="joinBox" class="row" hidden><input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Fight code"><button id="joinBtn">Join</button></div>
+    <p id="lstat">Connecting…</p>
+    <button id="lstart" hidden disabled>Fight</button>
+    <claude-share></claude-share>
+    <button id="lback" class="ghost">Back</button>
+  </div>
+</div>
+
+<div class="ov" id="over" hidden>
+  <div class="mid">
+    <h2 id="winner">Ember wins</h2>
+    <p id="tally"></p>
+    <button id="again">Rematch</button>
+    <p id="waitAgain" hidden>Waiting for Ember to start the rematch…</p>
+    <button id="menuBtn" class="ghost">Menu</button>
+  </div>
+</div>
+
+<div class="pad mv" id="mv0" hidden></div><div class="pad act" id="act0" hidden></div>
+<div class="pad mv" id="mv1" hidden></div><div class="pad act" id="act1" hidden></div>
+
+<script>
+{
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const COL = ['#ff8a65', '#5ef2c2'], DARK = ['#b9482f', '#2a9c7c'], NAME = ['Ember', 'Tide'];
+const WW = 960, WH = 600, GY = 400, GRAV = 2400, WALK = 270, JUMP = 900, ROUND = 60;
+const MOVES = {
+  A: {st: .06, ac: .08, rc: .16, dmg: 6, rng: 74, kb: 220, hs: .22, h: 110},
+  B: {st: .15, ac: .10, rc: .30, dmg: 12, rng: 100, kb: 430, hs: .38, h: 80},
+  X: {st: .12, ac: .22, rc: .34, dmg: 22, rng: 92, kb: 720, hs: .6, h: 110, dash: 880},
+};
+const STATES = ['idle', 'walk', 'air', 'block', 'stun', 'atk', 'ko'], MVS = ['A', 'B', 'X'];
+
+/* mode: 'local' = one phone, 'host' = Ember on two phones (runs the match), 'guest' = Tide on two phones */
+let mode = 'local';
+let W, H, S = 1, OX = 0, OY = 0;
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  S = Math.min(W / WW, H / WH); OX = (W - WW * S) / 2; OY = H - WH * S;
+  placePads();
+}
+
+/* ---------- sound ---------- */
+let ac;
+function audioOn() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  try { ac && ac.resume(); } catch (e) {}
+}
+function beep(f, d = .09, type = 'sine', v = .12, slide = 0) {
+  if (!ac) return;
+  try {
+    const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, n);
+    if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, n + d);
+    g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.001, n + d);
+    o.connect(g).connect(ac.destination); o.start(n); o.stop(n + d);
+  } catch (e) {}
+}
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms) } catch (e) {} };
+const awake = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} };
+
+/* ---------- helpers ---------- */
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const num = (v, d = 0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
+
+/* ---------- input: held buttons plus press counters, so quick taps survive the network ---------- */
+const mkIn = () => ({L: 0, R: 0, U: 0, A: 0, B: 0, S: 0, X: 0, c: {U: 0, A: 0, B: 0, X: 0}});
+const IN = [mkIn(), mkIn()];
+const last = [{U: 0, A: 0, B: 0, X: 0}, {U: 0, A: 0, B: 0, X: 0}];
+function press(p, b) { if (!IN[p][b]) { IN[p][b] = 1; if (b in IN[p].c) IN[p].c[b]++; } }
+function release(p, b) { IN[p][b] = 0; }
+const me = () => mode === 'guest' ? 1 : 0;
+
+const PADS = {mv: [['L', '◀'], ['U', '▲'], ['R', '▶']], act: [['A', 'Jab'], ['B', 'Kick'], ['S', 'Block'], ['X', 'Surge']]};
+const padBtns = [[], []];
+for (const p of [0, 1]) for (const kind of ['mv', 'act']) {
+  const el = $(kind + p);
+  el.style.setProperty('--c', COL[p]);
+  for (const [b, label] of PADS[kind]) {
+    const bt = document.createElement('button');
+    bt.textContent = label; bt.dataset.b = b; bt.setAttribute('aria-label', NAME[p] + ' ' + label);
+    const who = () => mode === 'local' ? p : me();
+    bt.addEventListener('pointerdown', e => { e.preventDefault(); try { bt.setPointerCapture(e.pointerId) } catch (er) {} press(who(), b); bt.classList.add('on'); });
+    const up = () => { release(who(), b); bt.classList.remove('on'); };
+    bt.addEventListener('pointerup', up); bt.addEventListener('pointercancel', up); bt.addEventListener('lostpointercapture', up);
+    bt.addEventListener('contextmenu', e => e.preventDefault());
+    el.appendChild(bt); padBtns[p].push(bt);
+  }
+}
+function placePads() {
+  const g = 6;
+  if (mode === 'local') {
+    const s = Math.round(clamp((W - 80) / 10, 40, 64));
+    for (const p of [0, 1]) for (const k of ['mv', 'act']) $(k + p).style.setProperty('--s', s + 'px');
+    const actOff = 8 + 3 * s + 2 * g + 14;
+    Object.assign($('mv0').style, {left: '8px', right: ''}); Object.assign($('act0').style, {left: actOff + 'px', right: ''});
+    Object.assign($('mv1').style, {right: '8px', left: ''}); Object.assign($('act1').style, {right: actOff + 'px', left: ''});
+  } else {
+    const s = Math.round(clamp(Math.min(W, H * 1.6) / 9, 48, 78)), m = me();
+    $('mv' + m).style.setProperty('--s', s + 'px'); $('act' + m).style.setProperty('--s', s + 'px');
+    Object.assign($('mv' + m).style, {left: '12px', right: ''}); Object.assign($('act' + m).style, {right: '12px', left: ''});
+  }
+}
+function showPads(on) {
+  for (const p of [0, 1]) {
+    const vis = on && (mode === 'local' || p === me());
+    $('mv' + p).hidden = !vis; $('act' + p).hidden = !vis;
+  }
+  if (!on) { for (const p of [0, 1]) for (const k of ['L', 'R', 'U', 'A', 'B', 'S', 'X']) release(p, k); document.querySelectorAll('.pad button.on').forEach(b => b.classList.remove('on')); }
+  placePads();
+}
+
+const KEYS = [
+  {a: 'L', d: 'R', w: 'U', f: 'A', g: 'B', s: 'S', h: 'X'},
+  {arrowleft: 'L', arrowright: 'R', arrowup: 'U', k: 'A', l: 'B', arrowdown: 'S', ';': 'X'},
+];
+function keyMap(k) {
+  for (const p of [0, 1]) if (KEYS[p][k]) return [mode === 'local' ? p : me(), KEYS[p][k]];
+  return null;
+}
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const m = keyMap(e.key.toLowerCase()); if (m) { e.preventDefault(); if (!e.repeat) press(m[0], m[1]); } });
+addEventListener('keyup', e => { const m = keyMap(e.key.toLowerCase()); if (m) release(m[0], m[1]); });
+
+/* ---------- match state ---------- */
+const F = [0, 1].map(i => ({id: i}));
+let parts = [], rings = [];
+let state = 'menu', phase = 'intro', pt = 0, round = 1, timer = ROUND, wins = [0, 0], hitstop = 0, shake = 0, clock = 0, msg = '', msgT = 0, lastWinner = -1;
+
+function resetFighters() {
+  for (const f of F) Object.assign(f, {x: f.id ? 660 : 300, y: GY, vx: 0, vy: 0, face: f.id ? -1 : 1, hp: 100, st: 'idle', t: 0, mv: null, hit: false, stun: 0});
+}
+function newMatch() { wins = [0, 0]; round = 1; for (const f of F) f.meter = 0; newRound(); }
+function newRound() { resetFighters(); timer = ROUND; phase = 'intro'; pt = 0; parts = []; rings = []; say('Round ' + round, 1.1); fx({k: 'bell'}); }
+function say(t, d = 1.2) { msg = t; msgT = d; }
+
+/* every effect goes through fx so Ember's phone can replay it on Tide's */
+let evId = 0, evQ = [];
+function fx(ev) {
+  const x = num(ev.x), y = num(ev.y);
+  switch (ev.k) {
+    case 'hit': {
+      const big = !!ev.big;
+      for (let i = 0; i < (big ? 30 : 16); i++) { const a = Math.random() * 6.283, s = rnd(120, big ? 520 : 320); parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: rnd(.25, .5), m: .5, c: i % 3 ? '#fff4c2' : COL[ev.p ? 0 : 1]}); }
+      rings.push({x, y, r: 10, l: .25, c: big ? '#ffd166' : '#ffffff'});
+      shake = big ? 16 : 8; buzz(big ? 120 : 45);
+      beep(big ? 90 : 150, big ? .3 : .12, 'square', .14, .5); beep(big ? 600 : 900, .05, 'triangle', .06); break;
+    }
+    case 'block': for (let i = 0; i < 8; i++) { const a = Math.random() * 6.283; parts.push({x, y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, l: .25, m: .25, c: '#a9c7ff'}); } beep(1200, .05, 'triangle', .07, .7); break;
+    case 'whiff': beep(ev.b ? 260 : 380, .07, 'sine', .04, 1.6); break;
+    case 'surge': beep(220, .3, 'sawtooth', .09, 3); break;
+    case 'jump': beep(300, .08, 'sine', .05, 1.8); break;
+    case 'bell': beep(660, .4, 'triangle', .1, 1); break;
+    case 'fight': beep(520, .15, 'square', .08, 1.5); break;
+    case 'ko': beep(110, .7, 'sawtooth', .14, .3); buzz(250); break;
+  }
+  if (mode === 'host') { evQ.push({...ev, i: ++evId}); if (evQ.length > 12) evQ.shift(); }
+}
+
+/* ---------- simulation (one phone, or Ember's phone) ---------- */
+function startAtk(f, k) {
+  f.st = 'atk'; f.mv = k; f.t = 0; f.hit = false;
+  if (k === 'X') { f.meter = 0; fx({k: 'surge'}); } else fx({k: 'whiff', b: k === 'B' ? 1 : 0});
+}
+function tryHit(f, o, m) {
+  const dx = (o.x - f.x) * f.face, dy = Math.abs(o.y - f.y);
+  if (dx <= 0 || dx > m.rng + 30 || dy > m.h || o.st === 'ko') return;
+  f.hit = true;
+  const blocked = o.st === 'block' && o.face === -f.face;
+  let dmg = m.dmg, kb = m.kb;
+  if (blocked) { dmg = Math.max(1, Math.round(dmg * .2)); kb *= .45; }
+  else { o.st = 'stun'; o.t = 0; o.stun = m.hs; o.mv = null; if (m === MOVES.X || o.y < GY) o.vy = -380; }
+  o.hp = Math.max(0, o.hp - dmg); o.vx = f.face * kb;
+  f.meter = Math.min(100, f.meter + dmg * 2.4); o.meter = Math.min(100, o.meter + dmg * 1.3);
+  hitstop = blocked ? .03 : (m === MOVES.X ? .14 : .07);
+  fx({k: blocked ? 'block' : 'hit', x: Math.round((f.x + o.x) / 2 + f.face * 10), y: Math.round(o.y - (m === MOVES.B ? 70 : 100)), big: m === MOVES.X ? 1 : 0, p: o.id});
+  if (o.hp <= 0) { o.st = 'ko'; o.t = 0; o.vy = -520; o.vx = f.face * 460; endRound(f.id); }
+}
+function stepF(f, o, inp, pr, dt) {
+  f.t += dt;
+  const ground = f.y >= GY;
+  if (f.st === 'ko') { if (ground) f.vx *= .9; }
+  else if (f.st === 'stun') { if (ground) f.vx *= .88; if (f.t >= f.stun) { f.st = ground ? 'idle' : 'air'; f.t = 0; } }
+  else if (f.st === 'atk') {
+    const m = MOVES[f.mv];
+    if (f.mv === 'X' && f.t < m.st + m.ac) f.vx = f.face * m.dash * (f.t < m.st ? .3 : 1);
+    else if (ground) f.vx *= .8;
+    if (!f.hit && f.t >= m.st && f.t < m.st + m.ac && phase === 'fight') tryHit(f, o, m);
+    if (f.t >= m.st + m.ac + m.rc && f.st === 'atk') { f.st = ground ? 'idle' : 'air'; f.t = 0; f.mv = null; }
+  } else if (phase === 'fight') {
+    const dir = (inp.R ? 1 : 0) - (inp.L ? 1 : 0);
+    if (pr.X && f.meter >= 100) startAtk(f, 'X');
+    else if (pr.A) startAtk(f, 'A');
+    else if (pr.B) startAtk(f, 'B');
+    else if (inp.S && ground) { if (f.st !== 'block') { f.st = 'block'; f.t = 0; } f.vx *= .7; }
+    else if (ground) {
+      f.vx = dir * WALK * (dir === -f.face ? .8 : 1);
+      const ns = dir ? 'walk' : 'idle'; if (f.st !== ns) { f.st = ns; f.t = 0; }
+      if (pr.U) { f.vy = -JUMP; f.st = 'air'; f.t = 0; fx({k: 'jump'}); }
+    } else { f.vx = clamp(f.vx + dir * WALK * dt * 4, -WALK, WALK); }
+  } else if (ground && f.st !== 'ko') { f.vx *= .8; if (f.st !== 'idle') { f.st = 'idle'; f.t = 0; } }
+  if (f.st !== 'atk' && f.st !== 'ko' && f.st !== 'stun') f.face = o.x > f.x ? 1 : -1;
+  f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+  if (f.y >= GY) { f.y = GY; f.vy = 0; if (f.st === 'air') { f.st = 'idle'; f.t = 0; } }
+  f.x = clamp(f.x, 40, WW - 40);
+}
+function endRound(w) {
+  phase = 'ko'; pt = 0;
+  if (w >= 0) { wins[w]++; lastWinner = w; say('K.O.!', 1.6); fx({k: 'ko'}); }
+  else { lastWinner = -1; say('Draw', 1.6); fx({k: 'bell'}); }
+}
+function pressed(p) {
+  const c = IN[p].c, l = last[p], r = {U: c.U > l.U, A: c.A > l.A, B: c.B > l.B, X: c.X > l.X};
+  Object.assign(l, c); return r;
+}
+function sim(dt) {
+  if (mode === 'host') {
+    if (guestIn) { const g = IN[1]; for (const k of ['L', 'R', 'U', 'A', 'B', 'S', 'X']) g[k] = guestIn.b & BIT[k] ? 1 : 0; Object.assign(g.c, guestIn.c); }
+    else for (const k of ['L', 'R', 'U', 'A', 'B', 'S', 'X']) IN[1][k] = 0;
+  }
+  const pr = [pressed(0), pressed(1)];
+  if (hitstop > 0) { hitstop -= dt; return; }
+  pt += dt;
+  if (phase === 'intro' && pt > 1.3) { phase = 'fight'; pt = 0; say('Fight!', .7); fx({k: 'fight'}); }
+  if (phase === 'fight') {
+    timer = Math.max(0, timer - dt);
+    if (timer <= 0) { const d = F[0].hp - F[1].hp; endRound(d > 0 ? 0 : d < 0 ? 1 : -1); say('Time!', 1.6); }
+  }
+  const sd = phase === 'ko' && pt < 1 ? dt * .4 : dt;
+  stepF(F[0], F[1], IN[0], pr[0], sd); stepF(F[1], F[0], IN[1], pr[1], sd);
+  const dx = F[1].x - F[0].x;
+  if (Math.abs(dx) < 48 && Math.abs(F[0].y - F[1].y) < 100 && F[0].st !== 'ko' && F[1].st !== 'ko') {
+    const push = (48 - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1);
+    F[0].x = clamp(F[0].x - push, 40, WW - 40); F[1].x = clamp(F[1].x + push, 40, WW - 40);
+  }
+  if (phase === 'ko' && pt > 2.6) {
+    if (wins[0] >= 2 || wins[1] >= 2) { phase = 'over'; matchOver(); }
+    else { round++; newRound(); }
+  }
+}
+function matchOver() {
+  state = 'over';
+  const w = wins[0] >= 2 ? 0 : 1;
+  $('winner').textContent = NAME[w] + ' wins the match';
+  $('winner').style.color = COL[w];
+  $('tally').textContent = 'Rounds ' + wins[0] + ' to ' + wins[1];
+  $('again').hidden = mode === 'guest'; $('waitAgain').hidden = mode !== 'guest';
+  showPads(false);
+  setTimeout(() => { if (state === 'over') $('over').hidden = false; }, 900);
+}
+
+/* ---------- effects tick (every phone) ---------- */
+function tickFx(dt) {
+  shake = Math.max(0, shake - dt * 50); msgT -= dt;
+  for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.l -= dt; if (q.l <= 0) { parts.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .9; q.vy = q.vy * .9 + 400 * dt; }
+  for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.l -= dt; q.r += 420 * dt; if (q.l <= 0) rings.splice(i, 1); }
+}
+
+const hideAll = () => { for (const id of ['menu', 'lobby', 'over']) $(id).hidden = true; };
+function start() {
+  audioOn(); awake(); hideAll();
+  for (const p of [0, 1]) { Object.assign(last[p], IN[p].c); }
+  if (mode === 'host' && partner) pinned = partner.peer || null;
+  state = 'play'; newMatch(); showPads(true);
+}
+$('go').addEventListener('click', () => { mode = 'local'; start(); });
+$('again').addEventListener('click', start);
+$('menuBtn').addEventListener('click', toMenu);
+function toMenu() {
+  if (room && mode !== 'local') room.presence({r: null, g: null, b: null, c: null}).catch(() => {});
+  if (viaPeer) endPeer();
+  pinned = null; mode = 'local'; state = 'menu'; showPads(false); hideAll(); $('menu').hidden = false;
+}
+
+/* ---------- two phones (same approach as Tether) ---------- */
+const BIT = {L: 1, R: 2, U: 4, A: 8, B: 16, S: 32, X: 64};
+let room = null, partner = null, guestIn = null, lastEv = -1, hostNonce = null, lastSend = 0;
+let pinned = null, roomPending = true, viaPeer = false, peer = null, conn = null, code = '', peerErr = '';
+const nonce = Math.random().toString(36).slice(2, 10);
+const inClaude = !!(window.claude && window.claude.use);
+function peerRoom() {
+  let mine = {}, other = null, at = 0; const hs = [];
+  const fire = () => hs.forEach(h => { try { h() } catch (e) {} });
+  const send = () => { if (conn && conn.open) try { conn.send(mine) } catch (e) {} };
+  return {
+    presence: async patch => { for (const k in patch) { if (patch[k] === null) delete mine[k]; else mine[k] = patch[k]; } send(); },
+    peers: () => other ? [{sameTab: false, kind: 'viewer', presence: other, updatedAt: at}] : [],
+    onPeers: h => { hs.push(h); return () => {}; },
+    recv: d => { if (d && typeof d === 'object') { other = d; at = Date.now(); fire(); } },
+    drop: () => { other = null; fire(); },
+    resend: send,
+  };
+}
+let peerLib = null;
+const loadPeer = () => peerLib || (peerLib = new Promise((res, rej) => {
+  const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';
+  s.onload = () => window.Peer ? res(window.Peer) : rej(new Error('no Peer'));
+  s.onerror = () => { peerLib = null; rej(new Error('load failed')); };
+  document.head.appendChild(s);
+}));
+function wire(c) {
+  if (conn && conn !== c) try { conn.close() } catch (e) {}
+  conn = c;
+  let got = false;
+  c.on('open', () => { room.resend(); lobbyText(); });
+  c.on('data', d => { got = true; if (conn === c) room.recv(d); });
+  c.on('close', () => {
+    if (conn !== c) return;
+    conn = null; room.drop();
+    if (!got && mode === 'guest') { peerErr = 'That fight already has two players.'; lobbyText(); }
+  });
+  c.on('error', () => {});
+}
+function endPeer() {
+  if (peer) try { peer.destroy() } catch (e) {}
+  peer = null; conn = null; code = '';
+  if (viaPeer && room) room.drop();
+}
+const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newCode = () => Array.from({length: 4}, () => CH[Math.floor(Math.random() * CH.length)]).join('');
+const libFail = () => { peerErr = 'Could not reach the game server. Check your internet and try again.'; lobbyText(); };
+async function hostPeer() {
+  peerErr = ''; const Peer = await loadPeer();
+  endPeer();
+  code = newCode();
+  const p = peer = new Peer('duel-game-' + code);
+  p.on('open', () => lobbyText());
+  p.on('connection', c => { if (conn && conn.open) { try { c.close() } catch (e) {} return; } wire(c); });
+  p.on('error', e => { if (peer !== p) return; if (e.type === 'unavailable-id') hostPeer().catch(libFail); else { peerErr = 'Connection trouble (' + e.type + '). Tap I\'m Ember to try again.'; lobbyText(); } });
+  p.on('disconnected', () => { try { if (peer === p) p.reconnect() } catch (e) {} });
+  lobbyText();
+}
+async function joinPeer(c) {
+  peerErr = ''; const Peer = await loadPeer();
+  endPeer();
+  const p = peer = new Peer();
+  p.on('open', () => { if (peer === p) wire(p.connect('duel-game-' + c, {serialization: 'json', reliable: true})); });
+  p.on('error', e => { if (peer !== p) return; peerErr = e.type === 'peer-unavailable' ? 'No fight with that code. Check it with Ember.' : 'Connection trouble (' + e.type + '). Try again.'; lobbyText(); });
+  $('lstat').textContent = 'Joining…';
+  setTimeout(() => { if (peer === p && mode === 'guest' && !partner && !peerErr) { peerErr = 'Could not join. That fight may already have two players, or the code is wrong.'; lobbyText(); } }, 8000);
+}
+const roomReady = (async () => {
+  if (inClaude) {
+    try { room = await window.claude.use('room'); } catch (e) { room = null; }
+    if (room) room.onPeers(scan, () => { room = null; lobbyText(); });
+  } else { viaPeer = true; room = peerRoom(); room.onPeers(scan); }
+  return room;
+})();
+function scan() {
+  if (!room || mode === 'local') { partner = null; return; }
+  const want = mode === 'host' ? 'g' : 'h';
+  const list = room.peers().filter(p => !p.sameTab && p.kind === 'viewer' && p.presence && p.presence.r === want);
+  list.sort((a, b) => b.updatedAt - a.updatedAt);
+  const was = partner;
+  partner = (pinned && list.find(p => p.peer === pinned)) || (pinned ? null : list[0]) || null;
+  if (mode === 'host') {
+    const pr = partner && partner.presence;
+    if (pr) {
+      const c = pr.c && typeof pr.c === 'object' ? pr.c : {};
+      guestIn = {b: num(pr.b) & 127, c: {U: num(c.U), A: num(c.A), B: num(c.B), X: num(c.X)}};
+      if (!was) Object.assign(last[1], guestIn.c);
+    } else guestIn = null;
+  } else applyHost(partner && partner.presence && partner.presence.g);
+  lobbyText();
+}
+function lobbyText() {
+  if ($('lobby').hidden) return;
+  const st = $('lstat');
+  if (room === null && !roomPending) { st.textContent = 'Two-phone play could not connect here. One-phone mode still works.'; return; }
+  if (!room) { st.textContent = 'Connecting…'; return; }
+  $('asHost').classList.toggle('pick', mode === 'host'); $('asGuest').classList.toggle('pick', mode === 'guest');
+  $('lstart').hidden = mode !== 'host'; $('lstart').disabled = !partner;
+  $('codeBox').hidden = !(viaPeer && mode === 'host'); $('code').textContent = code || '…';
+  $('joinBox').hidden = !(viaPeer && mode === 'guest' && !partner);
+  if (peerErr) { st.textContent = peerErr; return; }
+  if (mode === 'host') st.textContent = partner ? 'Tide is here. Tap Fight when you are both ready.' : viaPeer ? 'Tell Tide this code. Waiting for them to join…' : 'Waiting for your partner to open this page and tap I\'m Tide…';
+  else if (mode === 'guest') st.textContent = partner ? 'Connected. Waiting for Ember to tap Fight…' : viaPeer ? 'Type the code on Ember\'s screen, then tap Join.' : 'Waiting for your partner to open this page and tap I\'m Ember…';
+  else st.textContent = 'Pick your fighter. You need one Ember and one Tide.';
+}
+roomReady.then(() => { roomPending = false; lobbyText(); });
+$('two').addEventListener('click', () => { audioOn(); hideAll(); $('lobby').hidden = false; lobbyText(); });
+function pickRole(m) {
+  audioOn();
+  if (!room) { lobbyText(); return; }
+  mode = m; state = 'lobby'; lastEv = -1; hostNonce = null; peerErr = ''; pinned = null; resetFighters();
+  if (viaPeer) { if (m === 'host') hostPeer().catch(libFail); else endPeer(); }
+  if (m === 'host') room.presence({r: 'h', b: null, c: null, g: {n: nonce, s: 'lobby'}}).catch(() => {});
+  else room.presence({r: 'g', g: null, b: 0, c: IN[1].c}).catch(() => {});
+  scan();
+}
+$('asHost').addEventListener('click', () => pickRole('host'));
+$('asGuest').addEventListener('click', () => pickRole('guest'));
+$('joinBtn').addEventListener('click', () => {
+  const c = $('codeIn').value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (c.length !== 4) { peerErr = 'Codes are 4 letters.'; lobbyText(); return; }
+  joinPeer(c).catch(libFail);
+});
+$('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+$('lstart').addEventListener('click', () => { if (mode === 'host' && partner) start(); });
+$('lback').addEventListener('click', toMenu);
+
+function sendHost(now) {
+  if (!room || mode !== 'host' || now - lastSend < 33) return;
+  lastSend = now;
+  const f = [];
+  for (const o of F) f.push(Math.round(o.x), Math.round(o.y), o.face, STATES.indexOf(o.st), Math.round(o.t * 100), o.hp, Math.round(o.meter || 0), o.mv ? MVS.indexOf(o.mv) : -1);
+  const s = state === 'play' ? 'play' : state === 'over' ? 'over' : 'lobby';
+  room.presence({r: 'h', g: {n: nonce, s, ph: phase, rd: round, tm: Math.ceil(timer), w: wins, f, m: msgT > 0 ? msg : '', mt: Math.round(Math.max(0, msgT) * 10) / 10, e: evQ}}).catch(() => {});
+}
+function sendGuest(now) {
+  if (!room || mode !== 'guest' || now - lastSend < 33) return;
+  lastSend = now;
+  let b = 0; for (const k in BIT) if (IN[1][k]) b |= BIT[k];
+  room.presence({r: 'g', b, c: {...IN[1].c}}).catch(() => {});
+}
+const tgt = [null, null];
+function applyHost(g) {
+  if (!g || typeof g !== 'object') return;
+  if (g.n !== hostNonce) { hostNonce = g.n; lastEv = Math.max(0, ...(Array.isArray(g.e) ? g.e.map(e => num(e && e.i)) : [0])); }
+  if (Array.isArray(g.e)) for (const ev of g.e) if (ev && num(ev.i) > lastEv) { lastEv = num(ev.i); fx(ev); }
+  if (g.s === 'play' && state !== 'play') { hideAll(); awake(); state = 'play'; showPads(true); resetFighters(); }
+  if (state !== 'play' && state !== 'over') return;
+  phase = ['intro', 'fight', 'ko', 'over'].includes(g.ph) ? g.ph : phase;
+  round = num(g.rd, 1); timer = num(g.tm, ROUND);
+  if (Array.isArray(g.w)) wins = [clamp(num(g.w[0]), 0, 2), clamp(num(g.w[1]), 0, 2)];
+  if (typeof g.m === 'string') { msg = g.m.slice(0, 20); msgT = num(g.mt); }
+  const f = Array.isArray(g.f) ? g.f : [];
+  for (const i of [0, 1]) {
+    const a = f.slice(i * 8, i * 8 + 8); if (a.length < 8) continue;
+    const o = F[i];
+    tgt[i] = {x: num(a[0], o.x), y: num(a[1], o.y)};
+    o.face = a[2] < 0 ? -1 : 1;
+    const st = STATES[num(a[3])] || 'idle';
+    if (st !== o.st) o.t = 0;
+    o.st = st; o.t = Math.max(o.t, num(a[4]) / 100);
+    o.hp = clamp(num(a[5], 100), 0, 100); o.meter = clamp(num(a[6]), 0, 100); o.mv = MVS[num(a[7], -1)] || null;
+  }
+  if (g.s === 'over' && state === 'play') { state = 'over'; matchOver(); }
+}
+function guestTick(dt) {
+  const k = Math.min(1, dt * 18);
+  for (const i of [0, 1]) { const o = F[i], t = tgt[i]; o.t += dt; if (t) { o.x += (t.x - o.x) * k; o.y += (t.y - o.y) * k; } }
+}
+
+/* ---------- drawing ---------- */
+const lanterns = [140, 330, 630, 820].map((x, i) => ({x, y: 70 + (i % 2) * 30, p: i * 1.7}));
+const hills = Array.from({length: 9}, (_, i) => ({x: i * 130 - 40, h: rnd(60, 140)}));
+function glow(x, y, r, c, a = 1) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+}
+function arena() {
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#2a1d55'); bg.addColorStop(.6, '#181232'); bg.addColorStop(1, '#0c0a1c');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(OX, OY); ctx.scale(S, S);
+  glow(760, 120, 160, 'rgba(255,240,200,.25)');
+  ctx.fillStyle = '#fff3d6'; ctx.beginPath(); ctx.arc(760, 120, 46, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#211849';
+  ctx.beginPath(); ctx.moveTo(-200, GY - 40);
+  for (const h of hills) ctx.quadraticCurveTo(h.x + 65, GY - 40 - h.h * 2, h.x + 130, GY - 40);
+  ctx.lineTo(WW + 200, GY - 40); ctx.lineTo(WW + 200, GY); ctx.lineTo(-200, GY); ctx.fill();
+  /* pagoda gate */
+  ctx.fillStyle = '#2e1f5e';
+  ctx.fillRect(330, GY - 230, 18, 230); ctx.fillRect(612, GY - 230, 18, 230);
+  ctx.fillRect(300, GY - 250, 360, 22); ctx.fillRect(320, GY - 200, 320, 14);
+  /* lanterns on a rope */
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-50, 40); ctx.quadraticCurveTo(480, 150, WW + 50, 40); ctx.stroke();
+  for (const l of lanterns) {
+    const sw = Math.sin(clock * 1.6 + l.p) * 4;
+    glow(l.x + sw, l.y + 20, 70, 'rgba(255,170,90,.35)');
+    ctx.fillStyle = '#ff7a45'; ctx.beginPath(); ctx.ellipse(l.x + sw, l.y + 20, 16, 22, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(l.x + sw - 8, l.y - 4, 16, 5); ctx.fillRect(l.x + sw - 8, l.y + 40, 16, 5);
+  }
+  /* floor */
+  const fl = ctx.createLinearGradient(0, GY, 0, WH);
+  fl.addColorStop(0, '#3a2b6e'); fl.addColorStop(1, '#120d28');
+  ctx.fillStyle = fl; ctx.fillRect(-400, GY, WW + 800, WH - GY + 400);
+  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 2;
+  for (let i = -6; i <= 16; i++) { ctx.beginPath(); ctx.moveTo(480 + (i * 80 - 480) * .55, GY); ctx.lineTo(480 + (i * 80 - 480) * 1.6, WH); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,209,102,.35)'; ctx.fillRect(-400, GY, WW + 800, 3);
+  ctx.restore();
+}
+
+function pose(f) {
+  const t = f.t, b = Math.sin(clock * 5 + f.id * 2) * 2;
+  const P = {hip: [0, -62 + b], sh: [2, -112 + b], hd: [4, -134 + b],
+    fk: [14, -32], ff: [24, 0], bk: [-10, -32], bf: [-22, 0],
+    fe: [20, -96 + b], fh: [30, -116 + b], be: [-4, -94 + b], bh: [12, -112 + b]};
+  const st = f.st;
+  if (st === 'walk') {
+    const sw = Math.sin(clock * 12 + f.id);
+    P.ff = [20 + sw * 16, -Math.max(0, sw) * 10]; P.bf = [-18 - sw * 16, -Math.max(0, -sw) * 10];
+    P.fk = [12 + sw * 8, -32]; P.bk = [-8 - sw * 8, -32];
+  } else if (st === 'air') {
+    P.fk = [18, -46]; P.ff = [12, -22]; P.bk = [-4, -42]; P.bf = [-18, -24];
+    P.fh = [26, -128]; P.bh = [-14, -126];
+  } else if (st === 'block') {
+    P.hip = [-2, -56]; P.sh = [-4, -106]; P.hd = [-2, -128];
+    P.fe = [16, -96]; P.fh = [20, -126]; P.be = [10, -92]; P.bh = [22, -114];
+    P.fk = [16, -28];
+  } else if (st === 'stun') {
+    P.sh = [-14, -108]; P.hd = [-22, -128]; P.fe = [4, -92]; P.fh = [-6, -76]; P.be = [-24, -100]; P.bh = [-40, -92];
+  } else if (st === 'atk' && f.mv) {
+    const m = MOVES[f.mv], ph = t < m.st ? 0 : t < m.st + m.ac ? 1 : 2;
+    if (f.mv === 'A') {
+      if (ph === 0) { P.fe = [12, -100]; P.fh = [8, -112]; }
+      else if (ph === 1) { P.sh = [8, -112]; P.hd = [10, -134]; P.fe = [38, -112]; P.fh = [72, -114]; P.bh = [6, -104]; }
+      else { P.fe = [26, -104]; P.fh = [46, -112]; }
+    } else if (f.mv === 'B') {
+      if (ph === 0) { P.fk = [22, -58]; P.ff = [10, -42]; P.sh = [-6, -110]; P.hd = [-6, -132]; }
+      else if (ph === 1) { P.fk = [36, -66]; P.ff = [88, -74]; P.sh = [-14, -106]; P.hd = [-18, -127]; P.fh = [-6, -96]; P.bh = [-30, -108]; P.bk = [-8, -30]; P.bf = [-14, 0]; }
+      else { P.fk = [24, -44]; P.ff = [34, -14]; }
+    } else {
+      P.sh = [18, -106]; P.hd = [26, -126]; P.hip = [4, -58];
+      if (ph >= 1) { P.fe = [52, -106]; P.fh = [88, -102]; P.be = [-8, -96]; P.bh = [-30, -88]; P.bk = [-16, -28]; P.bf = [-40, -4]; }
+    }
+  }
+  return P;
+}
+function seg(pts, w, c) {
+  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
+}
+function fighter(f) {
+  const P = pose(f), c = COL[f.id], d = DARK[f.id];
+  ctx.save(); ctx.translate(f.x, f.y);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, GY - f.y + 2, 38, 7, 0, 0, 6.283); ctx.fill();
+  ctx.scale(f.face, 1);
+  if (f.st === 'ko') ctx.rotate(-Math.min(1, f.t * 3) * 1.45);
+  if (f.st === 'atk' && f.mv === 'X') { ctx.globalAlpha = .25; ctx.translate(-30, 0); body(P, c, c); ctx.translate(30, 0); ctx.globalAlpha = 1; }
+  glow(P.sh[0], P.sh[1] + 20, 80, f.id ? 'rgba(94,242,194,.25)' : 'rgba(255,138,101,.25)');
+  body(P, c, d);
+  ctx.restore();
+}
+function body(P, c, d) {
+  seg([P.hip, P.bk, P.bf], 11, d);
+  seg([P.sh, P.be, P.bh], 10, d);
+  seg([P.hip, P.sh], 18, c);
+  seg([P.hip, P.fk, P.ff], 12, c);
+  /* head */
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(P.hd[0], P.hd[1], 17, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#1b1438'; ctx.fillRect(P.hd[0] + 2, P.hd[1] - 5, 15, 7);
+  ctx.fillStyle = '#fff'; ctx.fillRect(P.hd[0] + 9, P.hd[1] - 3, 5, 3);
+  seg([P.sh, P.fe, P.fh], 11, c);
+  ctx.fillStyle = '#fff6e0'; ctx.beginPath(); ctx.arc(P.fh[0], P.fh[1], 7, 0, 6.283); ctx.fill();
+}
+function hair(f) {
+  /* Ember's flame crest and Tide's headband ribbon, drawn in world space after the body */
+  const P = pose(f), hx = f.x + P.hd[0] * f.face, hy = f.y + P.hd[1];
+  if (f.st === 'ko') return;
+  if (f.id === 0) {
+    for (let i = 0; i < 3; i++) {
+      const fl = Math.sin(clock * 14 + i * 2) * 4;
+      ctx.fillStyle = i === 1 ? '#ffd166' : '#ff6a3d';
+      ctx.beginPath(); ctx.moveTo(hx - 12 + i * 8, hy - 10); ctx.lineTo(hx - 16 * f.face + i * 6 + fl, hy - 34 - (i === 1 ? 8 : 0)); ctx.lineTo(hx - 4 + i * 8, hy - 12); ctx.fill();
+    }
+  } else {
+    ctx.strokeStyle = '#e8fffa'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(hx - 14 * f.face, hy - 8);
+    for (let i = 1; i <= 4; i++) ctx.lineTo(hx - (14 + i * 9) * f.face, hy - 6 + Math.sin(clock * 9 - i) * 5);
+    ctx.stroke();
+  }
+}
+function hud() {
+  ctx.save(); ctx.translate(OX, OY); ctx.scale(S, S);
+  const bw = 360, y = 26;
+  for (const i of [0, 1]) {
+    const f = F[i], x = i ? WW - 24 - bw : 24;
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x - 3, y - 3, bw + 6, 28);
+    const w = bw * (f.hp || 0) / 100;
+    ctx.fillStyle = COL[i]; ctx.fillRect(i ? x + bw - w : x, y, w, 22);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x, y + 32, bw * .6, 8);
+    ctx.fillStyle = (f.meter || 0) >= 100 ? '#ffd166' : 'rgba(255,209,102,.6)';
+    const mw = bw * .6 * (f.meter || 0) / 100; ctx.fillRect(i ? x + bw - bw * .6 + (bw * .6 - mw) : x, y + 32, mw, 8);
+    if (i) ctx.translate(0, 0);
+    ctx.font = '700 22px Fredoka, system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
+    ctx.textAlign = i ? 'right' : 'left'; ctx.fillText(NAME[i], i ? x + bw : x, y + 46);
+    for (let k = 0; k < 2; k++) {
+      ctx.fillStyle = k < wins[i] ? COL[i] : 'rgba(255,255,255,.18)';
+      ctx.beginPath(); ctx.arc(i ? x + bw - 100 - k * 22 : x + 100 + k * 22, y + 58, 7, 0, 6.283); ctx.fill();
+    }
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(WW / 2 - 38, 18, 76, 52);
+  ctx.font = '700 36px Fredoka, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+  ctx.fillText(Math.ceil(timer), WW / 2, 46);
+  if (mode !== 'local') {
+    ctx.font = '500 18px Fredoka, system-ui, sans-serif'; ctx.fillStyle = COL[me()];
+    ctx.fillText('You are ' + NAME[me()], WW / 2, 92);
+    if (!partner && state === 'play') { ctx.fillStyle = '#ffd166'; ctx.fillText((mode === 'host' ? 'Tide' : 'Ember') + ' lost connection…', WW / 2, 118); }
+  }
+  if (msgT > 0 && msg) {
+    const a = clamp(msgT * 3, 0, 1), sc = 1 + Math.max(0, .3 - msgT) * .5;
+    ctx.globalAlpha = a; ctx.save(); ctx.translate(WW / 2, 210); ctx.scale(sc, sc);
+    ctx.font = '700 84px Fredoka, system-ui, sans-serif'; ctx.lineWidth = 10; ctx.strokeStyle = '#1b1438';
+    ctx.strokeText(msg, 0, 0); ctx.fillStyle = msg === 'K.O.!' ? '#ff5d5d' : '#ffd166'; ctx.fillText(msg, 0, 0);
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  if (H > W && state === 'play') {
+    ctx.font = '700 16px Fredoka, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd166';
+    ctx.fillText('Turn your phone sideways for a bigger arena', W / 2, Math.max(24, OY - 16));
+  }
+}
+function draw() {
+  arena();
+  ctx.save();
+  if (shake > 0) ctx.translate(rnd(-shake, shake) * .5, rnd(-shake, shake) * .5);
+  ctx.translate(OX, OY); ctx.scale(S, S);
+  const order = F[0].st === 'atk' ? [1, 0] : [0, 1];
+  for (const i of order) { fighter(F[i]); hair(F[i]); }
+  for (const q of rings) { ctx.globalAlpha = clamp(q.l * 4, 0, 1); ctx.strokeStyle = q.c; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.stroke(); }
+  for (const q of parts) { ctx.globalAlpha = clamp(q.l / q.m, 0, 1); ctx.fillStyle = q.c; ctx.fillRect(q.x - 3, q.y - 3, 6, 6); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (state === 'play' || state === 'over') hud();
+  const m = F[me()];
+  const ready = state === 'play' && (m.meter || 0) >= 100;
+  for (const p of [0, 1]) {
+    const sb = padBtns[p][6]; if (!sb) continue;
+    const r = state === 'play' && (mode === 'local' ? (F[p].meter || 0) >= 100 : ready);
+    if (sb.classList.contains('ready') !== r) sb.classList.toggle('ready', r);
+  }
+}
+
+addEventListener('resize', resize); resize();
+resetFighters(); for (const f of F) f.meter = 0;
+let lt = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now - lt) / 1000); lt = now;
+  clock += dt;
+  if (state === 'play') { if (mode === 'guest') guestTick(dt); else sim(dt); }
+  else if (state === 'over' && mode !== 'guest') { for (const f of F) { f.t += dt; } }
+  tickFx(dt);
+  sendHost(now); if (state === 'play') sendGuest(now);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
